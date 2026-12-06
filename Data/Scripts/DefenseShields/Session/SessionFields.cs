@@ -76,10 +76,11 @@ namespace DefenseShields
 
         internal readonly HashSet<MyCubeGrid> WatchForSplits = new HashSet<MyCubeGrid>();
 
-        internal readonly List<Emitters> Emitters = new List<Emitters>();
-        internal readonly List<Enhancers> Enhancers = new List<Enhancers>();
-        internal readonly List<O2Generators> O2Generators = new List<O2Generators>();
-        internal readonly List<Modulators> Modulators = new List<Modulators>();
+        //internal readonly List<Emitters> Emitters = new List<Emitters>();
+        //internal readonly List<Enhancers> Enhancers = new List<Enhancers>();
+        //internal readonly List<O2Generators> O2Generators = new List<O2Generators>();
+        //internal readonly List<Modulators> Modulators = new List<Modulators>();
+
         internal readonly List<DefenseShields> Controllers = new List<DefenseShields>();
         internal readonly MyConcurrentPool<List<MyEntity>> ListMyEntityPool = new MyConcurrentPool<List<MyEntity>>(100);
 
@@ -381,11 +382,12 @@ namespace DefenseShields
             UtilsStatic.UnitSphereRandomOnly(ref LosPointSphere);
         }
 
-        internal static DefenseShieldsEnforcement Enforced { get; set; } = new DefenseShieldsEnforcement();
-        internal static Session Instance { get; private set; }
+        public static DefenseShieldsEnforcement Enforced { get; set; } = new DefenseShieldsEnforcement();
+
+        public static Session Instance { get; private set; }
         internal static bool EnforceInit { get; set; }
 
-        internal uint Tick { get; set; }
+        public uint Tick { get; set; }
 
         internal int OnCount { get; set; }
         internal int RefreshCycle { get; set; }

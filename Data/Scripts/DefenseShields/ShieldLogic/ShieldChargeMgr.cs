@@ -5,6 +5,7 @@ using VRageMath;
 
 namespace DefenseShields
 {
+
     public partial class DefenseShields
     {
         internal class ShieldChargeMgr
@@ -43,6 +44,12 @@ namespace DefenseShields
                 Zero,
             }
 
+            internal void AddHeat(float heatDelta)
+            {
+                AbsorbHeat += heatDelta;
+                Controller?.RegisterSingleHeatDelta(heatDelta);
+            }
+
 
             internal void DoDamage(float damage, float impactSize, bool energy, Vector3D position, bool hitWave, bool webDamage, float heatScaler = 1, bool setRender = true)
             {
@@ -55,11 +62,13 @@ namespace DefenseShields
                     WorldImpactPosition = position;
                     ImpactSize = impactSize;
                     HitType = energy ? HitType.Energy : HitType.Kinetic;
+                    DSEnhancedVisuals.EnhancedVisuals.Hit(Controller, position, impactSize, energy);
                 }
 
                 WebDamage = webDamage;
                 Absorb += damage;
-                AbsorbHeat += (damage * heatScaler);
+                //AbsorbHeat += (damage * heatScaler);
+                AddHeat(damage * heatScaler);
                 if (Session.Instance.Tick - LastDamageResetTick > 600)
                 {
                     LastDamageResetTick = Session.Instance.Tick;
@@ -72,13 +81,13 @@ namespace DefenseShields
                 {
                     EnergyDamage += damage;
                     ModEnergyDamage += damage;
-                    RawEnergyDamage += (damage * Controller.DsState.State.ModulateKinetic);
+                    RawEnergyDamage += (damage * Controller.DsState.State.EnergyDamageMult);
                 }
                 else
                 {
                     KineticDamage += damage;
                     ModKineticDamage += damage;
-                    RawKineticDamage += (damage * Controller.DsState.State.ModulateEnergy);
+                    RawKineticDamage += (damage * Controller.DsState.State.KineticDamageMult);
                 }
 
                 sideInfo.Absorb += damage;

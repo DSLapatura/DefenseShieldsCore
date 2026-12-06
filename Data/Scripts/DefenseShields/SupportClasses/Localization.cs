@@ -6,7 +6,7 @@ namespace DefenseShields.Support
 {
     public static class Localization
     {
-        private static readonly Dictionary<MyLanguagesEnum, Dictionary<string, string>> I18NDictionaries =
+        private static Dictionary<MyLanguagesEnum, Dictionary<string, string>> I18NDictionaries =
             new Dictionary<MyLanguagesEnum, Dictionary<string, string>>
             {
                 {
@@ -62,8 +62,8 @@ namespace DefenseShields.Support
                         { "TerminalHideActiveCheckBoxTooltip", "Hide Shield Health Grid On Hit" },
                         { "TerminalNoWarningSoundsCheckBoxTitle", "Disable audio warnings    " },
                         { "TerminalNoWarningSoundsCheckBoxTooltip", "Supress shield audio warnings" },
-                        { "TerminalDimShieldHitsCheckBoxTitle", "Dim Incoming Hit Effects " },
-                        { "TerminalDimShieldHitsCheckBoxTooltip", "Supress brightness of incoming hit effects" },
+                        { "TerminalDimShieldHitsCheckBoxTitle", "Incoming Hit Dim Effects " },
+                        { "TerminalDimShieldHitsCheckBoxTooltip", "Health Grid fades after hit" },
                         { "TerminalSideShuntingTitle", "Shunt Shields" },
                         { "TerminalSideShuntingTooltip", "Enable Shield Shunting" },
                         { "TerminalShowShuntingTitle", "Show Shunted Shields" },
@@ -378,8 +378,8 @@ namespace DefenseShields.Support
                         { "TerminalHideActiveCheckBoxTooltip", "隐藏护盾命中时的完整度提示" },
                         { "TerminalNoWarningSoundsCheckBoxTitle", "禁用语音警告" },
                         { "TerminalNoWarningSoundsCheckBoxTooltip", "禁用护盾语音警告" },
-                        { "TerminalDimShieldHitsCheckBoxTitle", "淡化来袭特效" },
-                        { "TerminalDimShieldHitsCheckBoxTooltip", "禁用高亮来袭特效" },
+                        { "TerminalDimShieldHitsCheckBoxTitle", "受击淡化特效" },
+                        { "TerminalDimShieldHitsCheckBoxTooltip", "护盾受击面是否显示淡化效果" },
                         { "TerminalSideShuntingTitle", "分流护盾" },
                         { "TerminalSideShuntingTooltip", "启用护盾分流" },
                         { "TerminalShowShuntingTitle", "显示已分流的护盾" },
@@ -454,7 +454,7 @@ namespace DefenseShields.Support
                         { "InfoShield[Emitter Ok]", "[发生器可用]" },
                         { "InfoShield[HP Stored]", "[已储存的血量]" },
                         { "InfoShield[Shield Mode]", "[护盾模式]" },
-                        { "InfoShield[Emitter LoS]", "[发生器视线]" },
+                        { "InfoShield[Emitter LoS]", "[发生器未被遮挡]" },
                         { "InfoShield[Last Woken]", "[最后唤醒]" },
                         { "InfoShield[Waking Up]", "[正在唤醒]" },
                         { "InfoShield[Grid Owns Controller]", "[网格拥有控制器]" },
@@ -465,7 +465,7 @@ namespace DefenseShields.Support
                         { "InfoEmitter[Emitter Type]", "[发生器类型]" },
                         { "InfoEmitter[Grid Compatible]", "[网格兼容性]" },
                         { "InfoEmitter[Controller Link]", "[控制器连接]" },
-                        { "InfoEmitter[Controller Bus]", "[控制器总线]" },
+                        { "InfoEmitter[Controller Bus]", "[控制器可用]" },
                         { "InfoEmitter[Line of Sight]", "[视线]" },
                         { "InfoEmitter[Is Suspended]", "[已暂停]" },
                         { "InfoEmitter[Is a Backup]", "[是备份]" },

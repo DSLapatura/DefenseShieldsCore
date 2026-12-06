@@ -1,21 +1,21 @@
-﻿using VRage.Game.ModAPI;
+﻿using Sandbox.Game.Entities;
+using Sandbox.Game.EntityComponents;
+using Sandbox.ModAPI;
+using System;
+using System.Collections.Generic;
+using VRage.Game;
+using VRage.Game.Components;
+using VRage.Game.Entity;
+using VRage.Game.ModAPI;
+using VRage.ModAPI;
+using VRage.Utils;
+using VRageMath;
 
 namespace DefenseShields
 {
-    using Sandbox.Game.Entities;
-    using VRage.ModAPI;
-    using System;
-    using System.Collections.Generic;
-    using Support;
-    using Sandbox.Game.EntityComponents;
-    using Sandbox.ModAPI;
-    using VRage.Game;
-    using VRage.Game.Components;
-    using VRage.Game.Entity;
-    using VRage.Utils;
-    using VRageMath;
+	using Support;
 
-    public partial class DefenseShields
+	public partial class DefenseShields
     {
         #region Startup Logic
         internal void AssignSlots()
@@ -67,6 +67,29 @@ namespace DefenseShields
         {
             try
             {
+
+                if (ShieldShellModels == null || ShieldShellModels.Count == 0)
+                {
+                    _modelPassive = ModelMediumReflective;
+                    _hideColor = true;
+                    _supressedColor = false;
+                }
+                else if (DsSet.Settings.ShieldShell >= ShieldShellModels.Count)
+                {
+                    var modeldef = ShieldShellModels[0];
+                    _modelPassive = modeldef.ModelPath;
+                    _hideColor = modeldef.HideColor;
+                }
+                else 
+                {
+                    var modeldef = ShieldShellModels[(int)DsSet.Settings.ShieldShell];
+                    _modelPassive = modeldef.ModelPath;
+                    _hideColor = modeldef.HideColor;
+                }
+
+
+
+                /*
                 switch (DsSet.Settings.ShieldShell)
                 {
                     case 0:
@@ -130,6 +153,7 @@ namespace DefenseShields
                         _supressedColor = false;
                         break;
                 }
+                */
             }
             catch (Exception ex) { Log.Line($"Exception in SelectPassiveShell: {ex}"); }
         }
@@ -177,7 +201,7 @@ namespace DefenseShields
             Session.Instance.Controllers.Add(this);
             ChargeMgr.Controller = this;
 
-            NeedsUpdate |= MyEntityUpdateEnum.BEFORE_NEXT_FRAME;
+            blockComp.NeedsUpdate |= MyEntityUpdateEnum.BEFORE_NEXT_FRAME;
             InitTick = Session.Instance.Tick;
             _bTime = 1;
             _bInit = true;
@@ -216,7 +240,7 @@ namespace DefenseShields
                 SetShieldType(false);
                 if (!Session.Instance.DsAction)
                 {
-                    Session.AppendConditionToAction<IMyUpgradeModule>((a) => Session.Instance.DsActions.Contains(a.Id), (a, b) => b.GameLogic.GetAs<DefenseShields>() != null && Session.Instance.DsActions.Contains(a.Id));
+                    Session.AppendConditionToAction<IMyUpgradeModule>((a) => Session.Instance.DsActions.Contains(a.Id), (a, b) => b.GameLogic.GetAs<DefenseShieldsBlock>()?.shieldLogic != null && Session.Instance.DsActions.Contains(a.Id));
                     Session.Instance.DsAction = true;
                 }
 
@@ -468,6 +492,42 @@ namespace DefenseShields
             InitEntities(true);
         }
 
+        private void SetEnforcements()
+        {
+            if (_def?.Enforcements == null) return;
+            if (_def.Enforcements.Override)
+            {
+                _baseScalerFinal = (int)_def.Enforcements.BaseScaler;
+                _heatScalerFinal = _def.Enforcements.HeatScaler;
+                _blockScalerFinal = _def.Enforcements.BlockScaler;
+                _hpsEfficiencyFinal = _def.Enforcements.HpsEfficiency;
+                _maintenanceCostFinal = _def.Enforcements.MaintenanceCost;
+                _powerScalerFinal = _def.Enforcements.PowerScaler;
+                _overloadTimeFinal = (int)_def.Enforcements.OverloadTime;
+                _mwPerCellFinal = _def.Enforcements.MwPerCell;
+                _maxHPFinal = _def.Enforcements.MaxHP * 0.01f;
+                _minHPFinal = _def.Enforcements.MinHP * 0.01f;
+                _maxRechargeFinal = _def.Enforcements.MaxRecharge;
+                _minRechargeFinal = _def.Enforcements.MinRecharge;
+            }
+            else
+            {
+                _baseScalerFinal = (int)(_def.Enforcements.BaseScaler * Session.Enforced.BaseScaler);
+                _heatScalerFinal = _def.Enforcements.HeatScaler * Session.Enforced.HeatScaler;
+                _blockScalerFinal = _def.Enforcements.BlockScaler * Session.Enforced.BlockScaler;
+                _hpsEfficiencyFinal = _def.Enforcements.HpsEfficiency * Session.Enforced.HpsEfficiency;
+                _maintenanceCostFinal = _def.Enforcements.MaintenanceCost * Session.Enforced.MaintenanceCost;
+                _powerScalerFinal = _def.Enforcements.PowerScaler * Session.Enforced.PowerScaler;
+                _overloadTimeFinal = (int)(_def.Enforcements.OverloadTime * Session.Enforced.OverloadTime);
+                _mwPerCellFinal = _def.Enforcements.MwPerCell * Session.Enforced.MwPerCell;
+                _maxHPFinal = _def.Enforcements.MaxHP * 0.01f * Session.Enforced.MaxHP;
+                _minHPFinal = _def.Enforcements.MinHP * 0.01f * Session.Enforced.MinHP;
+                _maxRechargeFinal = _def.Enforcements.MaxRecharge * Session.Enforced.MaxRecharge;
+                _minRechargeFinal = _def.Enforcements.MinRecharge * Session.Enforced.MinRecharge;
+            }
+        }
+
+
         private void InitEntities(bool fullInit)
         {
             if (ShieldEnt != null) {
@@ -485,7 +545,7 @@ namespace DefenseShields
                 if (Session.Enforced.Debug == 3) Log.Line($"InitEntities: mode: {ShieldMode}, remove complete - ShieldId [{Shield.EntityId}]");
                 return;
             }
-
+            ShieldShellModels = new List<DS_Structure.ShieldModelDef>(_def.Visuals.ShieldPassiveModels);
             SelectPassiveShell();
             var parent = (MyEntity)MyGrid;
             if (!_isDedicated)
@@ -537,14 +597,14 @@ namespace DefenseShields
             internal Vector3I Position;
         }
 
-        private readonly Dictionary<MyStringHash, int> _nerfVanillaPower = new Dictionary<MyStringHash, int>(MyStringHash.Comparer)
+        private Dictionary<string, float> _energyDensityMultiplier = new Dictionary<string, float>()
         {
-            {MyStringHash.GetOrCompute("LargeBlockSmallGenerator"), 15},
-            {MyStringHash.GetOrCompute("LargeBlockBatteryBlock"), 12},
-            {MyStringHash.GetOrCompute("LargeBlockLargeGenerator"), 300},
-            {MyStringHash.GetOrCompute("LargeBlockSmallGeneratorWarfare2"), 15},
-            {MyStringHash.GetOrCompute("LargeBlockBatteryBlockWarfare2"), 12},
-            {MyStringHash.GetOrCompute("LargeBlockLargeGeneratorWarfare2"), 300},
+            {"LargeBlockSmallGenerator", 2 - 1.25f},
+            {"LargeBlockBatteryBlock", 2 - 1.25f},
+            {"LargeBlockLargeGenerator", 2 - 0.6f},
+            {"LargeBlockSmallGeneratorWarfare2", 2 - 1.25f},
+            {"LargeBlockBatteryBlockWarfare2", 2 - 1.25f},
+            {"LargeBlockLargeGeneratorWarfare2", 2 - 0.6f},
         };
 
         private void ComputeCap()
@@ -569,8 +629,6 @@ namespace DefenseShields
             var size = 0;
             var maxSize = 0d;
             var powerCount = 0d;
-            var nerfCount = 0;
-            var nerfScaler = 0f;
             foreach (var sub in ShieldComp.SubGrids.Keys) {
 
 
@@ -592,37 +650,22 @@ namespace DefenseShields
                     if (power != null)
                     {
                         var maxPower = power.MaxOutput;
-                        if (sub.GridSizeEnum == MyCubeSize.Large && slim.BlockDefinition != null && _nerfVanillaPower.ContainsKey(slim.BlockDefinition.Id.SubtypeId) && _nerfVanillaPower[slim.BlockDefinition.Id.SubtypeId] == (int) maxPower)
+                        float multiplier = 1;
+                        if (slim.BlockDefinition != null && (_def?.Configurations?.BlockEnergyDensityMultiplier?.TryGetValue(slim.BlockDefinition.Id.SubtypeName, out multiplier) ?? false))
                         {
-                            if (MyUtils.IsEqual(maxPower, 300f))
-                            {
-                                nerfScaler += (0.6f * value);
-                            }
-                            else
-                            {
-                                nerfScaler += (1.25f * value);
-                            }
+                            maxPower *= multiplier;
                         }
-                        else
-                        {
-                            nerfScaler += (1 * value);
-                        }
-
-                        nerfCount += value;
 
                         var powerDensity = maxPower / value;
                         
-                        var powerCellScale = Session.Enforced.MwPerCell > 0 && powerDensity > Session.Enforced.MwPerCell ? powerDensity / Session.Enforced.MwPerCell : 1f;
+                        var powerCellScale = _mwPerCellFinal > 0 && powerDensity > _mwPerCellFinal ? powerDensity / _mwPerCellFinal : 1f;
 
                         powerCount += (value * powerCellScale);
                     }
                 }
             }
 
-            if (MyUtils.IsZero(nerfScaler) || MyUtils.IsZero(nerfCount))
-                DsState.State.NerfScaler = 1;
-            else
-                DsState.State.NerfScaler = nerfScaler / nerfCount;
+            DsState.State.NerfScaler = 1;
 
             _capcubeBoxList.Clear();
 
@@ -632,12 +675,12 @@ namespace DefenseShields
             }
 
             var blockResult = (float)(size / maxSize);
-            var blockCapLimit = MathHelper.Clamp(BlockDensityLimit / Session.Enforced.BlockScaler, 0.000001f, 1);
+            var blockCapLimit = MathHelper.Clamp(BlockDensityLimit / _blockScalerFinal, 0.000001f, 1);
             DsState.State.BlockDensity = blockResult / blockCapLimit;
             var blockCapMultiClamp = MathHelper.Clamp(DsState.State.BlockDensity, 0.001f, 1);
 
             var powerResult = (float)(powerCount / size);
-            var powerCapLimit = MathHelper.Clamp(PowerDensityLimit * Session.Enforced.PowerScaler, 0.000001f, 1);
+            var powerCapLimit = MathHelper.Clamp(PowerDensityLimit * _powerScalerFinal, 0.000001f, 1);
             DsState.State.PowerDensity = powerCapLimit / powerResult;
             var powerCapMultiClamp = MathHelper.Clamp(DsState.State.PowerDensity, 0.001f, 1);
 

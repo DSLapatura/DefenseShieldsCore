@@ -10,6 +10,7 @@ namespace DefenseShields
     using Sandbox.Game.Entities;
     using Sandbox.Game.EntityComponents;
     using Sandbox.ModAPI;
+    using VRage.Utils;
     using VRage.Game;
     using VRage.Game.Components;
     using VRage.Game.Entity;
@@ -17,6 +18,8 @@ namespace DefenseShields
 
     public partial class DefenseShields 
     {
+        public static readonly MyStringHash DefenseShieldSubtypeId = MyStringHash.GetOrCompute("DefenseShield");
+
         #region Setup
         internal readonly MyDefinitionId GId = MyResourceDistributorComponent.ElectricityId;
 
@@ -101,19 +104,17 @@ namespace DefenseShields
         internal MyCockpit LastCockpit;
         internal bool InControlPanel => MyAPIGateway.Gui.GetCurrentScreen == MyTerminalPageEnum.ControlPanel;
         internal bool InThisTerminal => Session.Instance.LastTerminalId == Shield.EntityId;
-       
+
         private const int ReModulationCount = 300;
         private const int PowerNoticeCount = 600;
         private const int CapacitorDrainCount = 60;
         private const int CapacitorStableCount = 600;
         private const int OverHeat = 600;
-        private const int HeatingStep = 600;
-        private const int CoolingStep = 1200;
         private const int FallBackStep = 10;
-        private const float MagicEllipsoidRatio = 1000;
-        private const float BlockDensityLimit = 0.05f;
-        private const float PowerDensityLimit = 0.125f;
-        private const int SinkCountTime = 20;
+
+        //used for calculate sizeScaler, by dividing total surface area
+        private const float DefaultReferenceEllipsoidArea = 1000;
+
 
         private const int SyncCount = 60;
 
@@ -129,6 +130,51 @@ namespace DefenseShields
         private const string ModelOrange = "\\Models\\Cubes\\ShieldPassive04.mwm";
         private const string ModelCyan = "\\Models\\Cubes\\ShieldPassive03.mwm";
         private const string ModelDirty = "\\Models\\Cubes\\Large\\StationShield.mwm";
+
+        private DS_Structure.ShieldControllerDefinition _def;
+        public DS_Structure.ShieldControllerDefinition ShieldControllerDef 
+        {
+            get { return _def; }
+        }
+
+        private DS_Structure.ShieldEnhancementDef _enhancements;
+
+        private List<DS_Structure.ShieldModelDef> ShieldShellModels = new List<DS_Structure.ShieldModelDef>();
+        private string ShieldActiveModel = "";
+
+
+        private bool EnableHeatLevelJump => _def?.Heat?.EnableHeatLevelJump ?? false;
+        private bool ClearHeatAfterEvaluation => _def?.Heat?.ClearHeatAfterEvaluation ?? true;
+        private bool EnableImmediateHeatEvaluation => _def?.Heat?.EnableImmediateHeatEvaluation ?? true;
+        private bool InterruptActiveHeatSinkOnImmediateEvaluation => _def?.Heat?.InterruptActiveHeatSinkOnImmediateEvaluation ?? true;
+        private int ImmediateHeatJumpLevels => _def?.Heat?.ImmediateHeatJumpLevels ?? 2;
+        private bool HeatLevelJumpOnImmediateEval => _def?.Heat?.HeatLevelJumpOnImmediateEval ?? true;
+
+        private bool CooldownOnEvaluationEnd => _def?.Heat?.CooldownOnEvaluationEnd ?? true;
+        private int FastCooldownInterval => _def?.Heat?.FastCooldownInterval ?? 200;
+        private int OverloadCooldownInterval => _def?.Heat?.OverloadCooldownInterval ?? 200;
+        private int SinkCountTime => _def?.Heat?.FastCooldownTotalTime ?? 600;//heat sink length
+        private int HeatingStep => _def?.Heat?.HeatingInterval ?? 600;
+        private int CoolingStep => _def?.Heat?.CoolingInterval ?? 1200;
+
+
+        private float BlockDensityLimit = 0.05f;
+        private float PowerDensityLimit = 0.125f;
+
+        private int _baseScalerFinal;
+        private float _heatScalerFinal;
+        private float _blockScalerFinal;
+        private float _hpsEfficiencyFinal;
+        private float _maintenanceCostFinal;
+        private float _powerScalerFinal;
+        private int _overloadTimeFinal;
+        private float _mwPerCellFinal;
+        private float _maxHPFinal;
+        private float _minHPFinal;
+        private float _maxRechargeFinal;
+        private float _minRechargeFinal;
+
+        private float _current;
 
         private readonly RunningAverage _dpsAvg = new RunningAverage(2);
         private readonly RunningAverage _hpsAvg = new RunningAverage(2);

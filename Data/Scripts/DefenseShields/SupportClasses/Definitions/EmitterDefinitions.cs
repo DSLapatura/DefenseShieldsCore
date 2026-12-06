@@ -4,6 +4,7 @@ namespace DefenseShields.Support
 {
     public static class DefinitionManager
     {
+        /*
         private static readonly Dictionary<string, Definition> Def = new Dictionary<string, Definition>
         {
             ["EmitterL"] = new Definition { Name = "EmitterL", ParticleScale = 10f, ParticleDist = 1.5d, HelperDist = 5.0d, FieldDist = 3.0d, BlockMoveTranslation = 0.0018f },
@@ -20,6 +21,7 @@ namespace DefenseShields.Support
         {
             return Def.GetValueOrDefault(subtype);
         }
+        */
     }
 
     public class Definition

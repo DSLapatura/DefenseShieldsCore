@@ -61,12 +61,12 @@ namespace DefenseShields
         {
 
             var heat = DsState.State.Heat;
-            var nerfScaler = DsState.State.NerfScaler <= 0 ? 1 : DsState.State.NerfScaler;
-            var hpsEfficiency = Session.Enforced.HpsEfficiency;
-            var baseScaler = Session.Enforced.BaseScaler;
-            var maintenanceCost = Session.Enforced.MaintenanceCost;
-            var minHP = Session.Enforced.MinHP;
-            var maxHP = Session.Enforced.MaxHP;
+            //var nerfScaler = DsState.State.NerfScaler <= 0 ? 1 : DsState.State.NerfScaler;
+            var hpsEfficiency = _hpsEfficiencyFinal;
+            var baseScaler = _baseScalerFinal;
+            var maintenanceCost = _maintenanceCostFinal;
+            var minHP = _minHPFinal;
+            var maxHP = _maxHPFinal;
 
             var fortify = DsSet.Settings.FortifyShield && DsState.State.Enhancer;
             var shieldTypeRatio = _shieldTypeRatio / 100f; // gridsize/station scaler
@@ -74,18 +74,28 @@ namespace DefenseShields
             var modeEfficiency = DsSet.Settings.AutoManage ? 0.75f : 1f;
             _shieldCapped = DsState.State.CapModifier < 1;
 
-            if (ShieldMode == ShieldType.Station && DsState.State.Enhancer)
-                hpsEfficiency *= (3.5f * modeEfficiency);
-            else if (fortify)
-            {
-                var heatSize = heat / 10;
-                var fortMod = 1 + ((10 - heatSize) * 0.2f);
-                hpsEfficiency *= (fortMod * modeEfficiency);
-            }
-            else
-                hpsEfficiency *= modeEfficiency;
 
-            var bufferMaxScaler = (baseScaler / _sizeScaler) * (2 - nerfScaler);
+            hpsEfficiency *= modeEfficiency;
+
+            if (_enhancements != null && DsState.State.Enhancer)
+            {
+                if (ShieldMode == ShieldType.Station || !_enhancements.StaticOnly)
+                {
+                    if (ShieldMode == ShieldType.Station)
+                    {
+                        hpsEfficiency *= _enhancements.HpsEfficiencyMultiplier;
+                    }
+                    else if (fortify)
+                    {
+                        float heatSize = heat / 100f;
+                        var fortMod = MathHelper.Lerp(_enhancements.HpsEfficiencyMultiplier, 1, heatSize);
+                        hpsEfficiency *= fortMod;
+                    }
+                }
+            }
+
+
+            var bufferMaxScaler = (baseScaler / _sizeScaler);
 
             var grossHP = ShieldMaxPower * bufferMaxScaler;
             grossHP = MathHelper.Clamp(grossHP, minHP, maxHP);
@@ -103,7 +113,7 @@ namespace DefenseShields
                 else if (fortify)
                     bonus = (diff / 2);
 
-                bonus *= Session.Enforced.PowerScaler;
+                bonus *= _powerScalerFinal;
             }
 
             var maxHpScaler = DsState.State.CapModifier + bonus;
@@ -186,8 +196,8 @@ namespace DefenseShields
 
         private float PowerNeeded(float hpsEfficiency)
         {
-            var minRecharge = Session.Enforced.MinRecharge;
-            var maxRecharge = Session.Enforced.MaxRecharge;
+            var minRecharge = _minRechargeFinal;
+            var maxRecharge = _maxRechargeFinal;
 
             var cleanPower = ShieldAvailablePower + ShieldCurrentPower;
             _otherPower = ShieldMaxPower - cleanPower;

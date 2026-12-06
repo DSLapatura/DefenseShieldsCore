@@ -201,7 +201,7 @@
                                          $"\n{Localization.GetText("InfoShield[HP Stored]")}: " + (DsState.State.Charge * ConvToHp).ToString("N0") + " (" + shieldPercent.ToString("0") + "%)" +
                                          $"\n{Localization.GetText("InfoShield[Shield Mode]")}: " + ShieldMode +
                                          $"\n{Localization.GetText("InfoShield[Emitter LoS]")}: " + (DsState.State.EmitterLos) +
-                                         $"\n{Localization.GetText("InfoShield[Last Woken]")}: " + LastWokenTick + "/" + _tick +
+                                         $"\n{Localization.GetText("InfoShield[Last Woken]")}: " + ((_tick - LastWokenTick) / 60f) + "s" +
                                          $"\n{Localization.GetText("InfoShield[Waking Up]")}: " + DsState.State.Waking +
                                          $"\n{Localization.GetText("InfoShield[Grid Owns Controller]")}: " + DsState.State.IsOwner +
                                          $"\n{Localization.GetText("InfoShield[In Grid's Faction]")}: " + DsState.State.InFaction);

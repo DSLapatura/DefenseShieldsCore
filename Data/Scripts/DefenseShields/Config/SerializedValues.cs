@@ -49,9 +49,9 @@
     {
         [ProtoMember(1), DefaultValue(-1)] public float Charge;
         //[ProtoMember(2), DefaultValue(-1)] public double IncreaseO2ByFPercent = 0f;
-        [ProtoMember(3), DefaultValue(1f)] public float ModulateEnergy = 1f;
-        [ProtoMember(4), DefaultValue(1f)] public float ModulateKinetic = 1f;
-        [ProtoMember(5), DefaultValue(1f)] public int EnhancerPowerMulti = 1;
+        [ProtoMember(3), DefaultValue(1f)] public float KineticDamageMult = 1f;
+        [ProtoMember(4), DefaultValue(1f)] public float EnergyDamageMult = 1f;
+        [ProtoMember(5), DefaultValue(1f)] public float EnhancerPowerMulti = 1;
         [ProtoMember(6), DefaultValue(1f)] public int EnhancerProtMulti = 1;
         [ProtoMember(7)] public bool Online = false;
         [ProtoMember(8)] public bool Overload = false;
@@ -112,7 +112,7 @@
         [ProtoMember(12), DefaultValue(true)] public bool UseBatteries = true;
         [ProtoMember(13), DefaultValue(true)] public bool DimShieldHits = true;
         [ProtoMember(14), DefaultValue(true)] public bool RaiseShield = true;
-        [ProtoMember(15)] public long ShieldShell = 2;
+        [ProtoMember(15)] public long ShieldShell = 0;
         [ProtoMember(16), DefaultValue(false)] public bool HitWaveAnimation = false;
         [ProtoMember(17)] public long Visible = 2;
         [ProtoMember(18)] public Vector3I ShieldOffset = Vector3I.Zero;

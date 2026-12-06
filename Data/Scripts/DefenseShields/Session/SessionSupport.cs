@@ -1,6 +1,7 @@
 ﻿
 using System.Collections.Generic;
 using System.Linq;
+using System.Text;
 using ParallelTasks;
 using VRage.Collections;
 using VRage.Input;
@@ -117,6 +118,38 @@ namespace DefenseShields
             {
                 switch (message)
                 {
+                    case "/ds help":
+                        StringBuilder stringBuilder = new StringBuilder();
+                        stringBuilder.AppendLine("DefenseShields Commands");
+                        stringBuilder.AppendLine("");
+                        stringBuilder.AppendLine("----- General -----");
+                        stringBuilder.AppendLine("'/ds help' -- Display command list");
+                        stringBuilder.AppendLine("'/ds togglehotkeys' -- Toggles all shield hotkeys");
+                        stringBuilder.AppendLine("'/ds setdefaults' -- Resets shield client configs to default values");
+                        stringBuilder.AppendLine("'/ds notices' -- Toggle screen text notices");
+                        stringBuilder.AppendLine("'/ds changehud' -- Toggle HUD element modification");
+                        stringBuilder.AppendLine($"Hold Action key ({Settings.ClientConfig.ActionKey}) and use arrow keys to move hud");
+                        stringBuilder.AppendLine($"Hold Action key ({Settings.ClientConfig.ActionKey}) and use +/- keys to change scale of hud");
+                        stringBuilder.AppendLine("");
+                        stringBuilder.AppendLine("----- Key Remap -----");
+                        stringBuilder.AppendLine("Short key presses toggle shunting state for that direction only, Long presses toggles shunting for all directions");
+                        stringBuilder.AppendLine("'/ds remap action' -- Remaps Action key (default numpad0)");
+                        stringBuilder.AppendLine("'/ds remap noshunt'  -- Remaps NoShunting key (numpad5)");
+                        stringBuilder.AppendLine("'/ds remap left'  -- Remaps Left shield key (default numpad4)");
+                        stringBuilder.AppendLine("'/ds remap right'  -- Remaps Right shield key (default numpad6)");
+                        stringBuilder.AppendLine("'/ds remap front'  -- Remaps Forward shield key (default numpad8)");
+                        stringBuilder.AppendLine("'/ds remap back'  -- Remaps Backward shield key (default numpad2)");
+                        stringBuilder.AppendLine("'/ds remap up'  -- Remaps Up shield key (default numpad9)");
+                        stringBuilder.AppendLine("'/ds remap down'  -- Remaps Down shield key (default numpad1)");
+                        stringBuilder.AppendLine("");
+                        stringBuilder.AppendLine("----- Visuals -----");
+                        stringBuilder.AppendLine("'/ds showrings' -- Toggle show hit effect rings, color is based on shield modulation");
+                        stringBuilder.AppendLine("'/ds maxrings (count)' -- Sets the max number of hit rings to show");
+                        stringBuilder.AppendLine("'/ds enhancedvisuals' -- Toggle Enhanced Visuals, extremely fancy client-side visual effects with high performance cost");
+
+                        MyAPIGateway.Utilities.ShowMessage("DefenseShields", stringBuilder.ToString());
+
+                        break;
                     case "/ds remap noshunt":
                         ControlRequest = ControlQuery.Keyboard;
                         somethingUpdated = true;
@@ -190,19 +223,23 @@ namespace DefenseShields
                     {
                         switch (tokens[1])
                         {
+                            case "enhancedvisual":
+                            case "enhancedvisuals":
+                                Settings.ClientConfig.UseEnhancedVisuals = !Settings.ClientConfig.UseEnhancedVisuals;
+                                somethingUpdated = true;
+                                MyAPIGateway.Utilities.ShowNotification($"Enhanced Visuals set to: {Settings.ClientConfig.UseEnhancedVisuals}, Reload/Rejoin world to save config.", 10000);
+                                Settings.VersionControl.UpdateClientCfgFile();
+                                break;
                             case "maxrings":
+                                int count;
+                                if (tokenLength > 2 && int.TryParse(tokens[2], out count))
                                 {
-                                    int count;
-                                    if (tokenLength > 2 && int.TryParse(tokens[2], out count))
-                                    {
-                                        somethingUpdated = true;
-                                        Settings.ClientConfig.MaxHitRings = count;
-                                        MyAPIGateway.Utilities.ShowNotification($"Max hit rings set to: {Settings.ClientConfig.MaxHitRings}", 10000);
-                                        Settings.VersionControl.UpdateClientCfgFile();
-                                    }
-
-                                    break;
+                                    somethingUpdated = true;
+                                    Settings.ClientConfig.MaxHitRings = count;
+                                    MyAPIGateway.Utilities.ShowNotification($"Max hit rings set to: {Settings.ClientConfig.MaxHitRings}", 10000);
+                                    Settings.VersionControl.UpdateClientCfgFile();
                                 }
+                                break;
                             case "notices":
                                 Settings.ClientConfig.Notices = !Settings.ClientConfig.Notices;
                                 somethingUpdated = true;
@@ -239,7 +276,7 @@ namespace DefenseShields
                 if (!somethingUpdated)
                 {
                     if (message.Length <= 3)
-                        MyAPIGateway.Utilities.ShowNotification("'/ds remap' -- Remap keys\n'/ds hud' -- Modify Hud elements\n '/ds info' -- Get general information\n'/ds notices' -- Toggle screen text notices\n'/ds togglehotkeys' -- Toggles all shield hotkeys\n'/ds setdefaults' -- Resets shield client configs to default values\n'/ds effects' -- How to report issues\n", 10000, "White");
+                        MyAPIGateway.Utilities.ShowNotification("'/ds help' -- Full command list\n'/ds remap' -- Remap keys\n'/ds hud' -- Modify Hud elements\n '/ds info' -- Get general information\n'/ds notices' -- Toggle screen text notices\n'/ds togglehotkeys' -- Toggles all shield hotkeys\n'/ds setdefaults' -- Resets shield client configs to default values\n'/ds effects' -- Visual effect settings\n", 10000, "White");
                     else if (message.StartsWith("/ds hud"))
                         MyAPIGateway.Utilities.ShowNotification($"\nHold Action key ({Settings.ClientConfig.ActionKey}) and use arrow keys to move hud\nHold Action key ({Settings.ClientConfig.ActionKey}) and use +/- keys to change scale of hud\n*NOTE* You must first type '/ds changehud' to enable this functionality", 10000, "White");
                     else if (message.StartsWith("/ds remap"))
@@ -247,7 +284,7 @@ namespace DefenseShields
                     else if (message.StartsWith("/ds info"))
                         MyAPIGateway.Utilities.ShowNotification("Short key presses toggle shunting state for that direction only\nLong presses toggles shunting for all directions\nYou can move the Hud icon, see '/ds hud' for more info", 10000, "White");
                     else if (message.StartsWith("/ds effects"))
-                        MyAPIGateway.Utilities.ShowNotification("'/ds showrings' -- Toggle show hit effect rings, color is based on shield modulation\n'/ds maxrings' -- Sets the max number of hit rings to show\n", 10000, "White");
+                        MyAPIGateway.Utilities.ShowNotification("'/ds showrings' -- Toggle show hit effect rings, color is based on shield modulation\n'/ds maxrings' -- Sets the max number of hit rings to show\n'/ds enhancedvisuals' -- Toggle Enhanced Visuals, extremely fancy client-side visual effects with high performance cost", 10000, "White");
                 }
                 sendToOthers = false;
             }

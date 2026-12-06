@@ -11,36 +11,43 @@ namespace DefenseShields
     using VRage.ModAPI;
     using VRage.ObjectBuilders;
 
-    [MyEntityComponentDescriptor(typeof(MyObjectBuilder_UpgradeModule), false, "DSControlLarge", "DSControlSmall", "DSControlTable", "NPCControlSB", "NPCControlLB")]
-    public partial class DefenseShields : MyGameLogicComponent
+    using DSEnhancedVisuals;
+
+    public partial class DefenseShields
     {
+        public DefenseShieldsBlock blockComp;
+
+        public IMyEntity Entity => blockComp?.Entity;
+
         #region Simulation
-        public override void OnAddedToContainer()
+
+        public void Init(DS_Structure.ShieldControllerDefinition definition)
         {
+            _def = definition;
+
             if (!_containerInited)
             {
                 PowerPreInit();
-                NeedsUpdate |= MyEntityUpdateEnum.BEFORE_NEXT_FRAME;
-                NeedsUpdate |= MyEntityUpdateEnum.EACH_FRAME;
+                blockComp.NeedsUpdate |= MyEntityUpdateEnum.BEFORE_NEXT_FRAME;
+                blockComp.NeedsUpdate |= MyEntityUpdateEnum.EACH_FRAME;
 
                 _containerInited = true;
             }
 
-            if (Entity.InScene) OnAddedToScene();
-        }
+            SetEnforcements();
 
-        public override void Init(MyObjectBuilder_EntityBase objectBuilder)
-        {
-            base.Init(objectBuilder);
+            if (Entity.InScene) OnAddedToScene();
+
+
             MaxString = Localization.GetText("InfoShieldMaxString");
             CapString = Localization.GetText("InfoShieldCapString");
             Shield = (IMyUpgradeModule)Entity;
-            SuppressHex = Shield.BlockDefinition.SubtypeName.Contains("GFA");
+            SuppressHex = !_def?.Visuals?.AlwaysHideHitFaces ?? false;//Shield.BlockDefinition.SubtypeName.Contains("GFA");
             MyCube = (MyCubeBlock)Entity;
             StorageSetup();
         }
 
-        public override void OnAddedToScene()
+        public void OnAddedToScene()
         {
 
             if (Session.Enforced.Debug == 3) Log.Line($"OnAddedToScene: GridId:{Shield.CubeGrid.EntityId} - ShieldId [{Shield.EntityId}]");
@@ -52,30 +59,31 @@ namespace DefenseShields
 
         }
 
-        public override void UpdateOnceBeforeFrame()
+        public void UpdateOnceBeforeFrame()
         {
-            base.UpdateOnceBeforeFrame();
             if (!_bInit) BeforeInit();
             else if (_bCount < SyncCount * _bTime)
             {
-                NeedsUpdate |= MyEntityUpdateEnum.BEFORE_NEXT_FRAME;
+                blockComp.NeedsUpdate |= MyEntityUpdateEnum.BEFORE_NEXT_FRAME;
                 if (ShieldComp?.DefenseShields != null && ShieldComp.DefenseShields.Warming) _bCount++;
             }
             else _readyToSync = true;
         }
 
-        public override void UpdateBeforeSimulation()
+        public void UpdateBeforeSimulation()
         {
             try
             {
                 ShieldRun();
+                UpdateProjectileDetector();
+
                 if (StateChangeRequest)
                     ShieldChangeState();
             }
             catch (Exception ex) { Log.Line($"Exception in UpdateBeforeSimulation: {ex}"); }
         }
 
-        public override bool IsSerialized()
+        public bool IsSerialized()
         {
             if (MyAPIGateway.Multiplayer.IsServer)
             {
@@ -88,19 +96,16 @@ namespace DefenseShields
             return false;
         }
 
-        public override void OnBeforeRemovedFromContainer()
+        public void OnRemovedFromScene()
         {
-            if (Entity.InScene) OnRemovedFromScene();
-        }
-
-        public override void OnRemovedFromScene()
-        {
+            EnhancedVisuals.Remove(this);
             if (!_allInited) return;
             if (Session.Enforced.Debug >= 3) Log.Line($"OnRemovedFromScene: {ShieldMode} - GridId:{Shield.CubeGrid.EntityId} - ShieldId [{Shield.EntityId}]");
 
             if (ShieldComp?.DefenseShields == this)
             {
                 OfflineShield(true, false, true);
+                UnloadProjectileDetector();
                 ShieldComp.DefenseShields = null;
             }
 
@@ -111,20 +116,16 @@ namespace DefenseShields
             ShieldEnt?.Render?.RemoveRenderObjects();
         }
 
-        public override void MarkForClose()
+        public void Close()
         {
-            base.MarkForClose();
-        }
-
-        public override void Close()
-        {
-            base.Close();
+            EnhancedVisuals.Remove(this);
             if (!_allInited) return;
             if (Session.Enforced.Debug >= 3) Log.Line($"Close: {ShieldMode} - ShieldId [{Shield.EntityId}]");
 
             if (ShieldComp?.DefenseShields == this)
             {
                 OfflineShield(true, false, true);
+                UnloadProjectileDetector();
                 ShieldComp.DefenseShields = null;
             }
 

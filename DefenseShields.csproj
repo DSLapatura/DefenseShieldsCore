@@ -47,6 +47,7 @@
       <SubType>Designer</SubType>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
+    <None Include="Data\DSEnhancedVisuals_Materials.sbc" />
     <None Include="Data\ParticleEffects.sbc">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
@@ -56,9 +57,6 @@
     <None Include="Data\TransparentMaterials.sbc">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
-    <Content Include="License.txt">
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-    </Content>
     <None Include="Models\Components\Shield_Comp1.mwm">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
@@ -481,16 +479,31 @@
     <None Include="tools\Monitor SE Log.ps1" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="Data\Scripts\DefenseShields\Animation\BlockAnim.cs">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Compile>
     <Compile Include="Data\Scripts\DefenseShields\API\ApiClient.cs">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Compile>
     <Compile Include="Data\Scripts\DefenseShields\API\ApiServer.cs">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Compile>
+    <Compile Include="Data\Scripts\DefenseShields\API\ApiLogics.cs">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Compile>
     <Compile Include="Data\Scripts\DefenseShields\API\TapiBackend.cs">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Compile>
     <Compile Include="Data\Scripts\DefenseShields\API\PbApiWrapper.cs">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Compile>
+    <Compile Include="Data\Scripts\DefenseShields\Capabilities\CapabilityBase.cs">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Compile>
+    <Compile Include="Data\Scripts\DefenseShields\Capabilities\CapabilityBaseRun.cs">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Compile>
+    <Compile Include="Data\Scripts\DefenseShields\Capabilities\SupportBlock.cs">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Compile>
     <Compile Include="Data\Scripts\DefenseShields\Config\EmitterData.cs">
@@ -514,19 +527,25 @@
     <Compile Include="Data\Scripts\DefenseShields\Control\PsUi.cs">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Compile>
-    <Compile Include="Data\Scripts\DefenseShields\EmitterLogic\EmitterDraw.cs">
+    <Compile Include="Data\Scripts\DefenseShields\Capabilities\ShieldProjection\EmitterDraw.cs">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Compile>
-    <Compile Include="Data\Scripts\DefenseShields\EmitterLogic\EmitterFields.cs">
+    <Compile Include="Data\Scripts\DefenseShields\Capabilities\ShieldProjection\EmitterFields.cs">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Compile>
-    <Compile Include="Data\Scripts\DefenseShields\EmitterLogic\EmitterLos.cs">
+    <Compile Include="Data\Scripts\DefenseShields\Capabilities\ShieldProjection\EmitterLos.cs">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Compile>
-    <Compile Include="Data\Scripts\DefenseShields\EmitterLogic\EmitterMisc.cs">
+    <Compile Include="Data\Scripts\DefenseShields\Capabilities\ShieldProjection\EmitterMisc.cs">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Compile>
-    <Compile Include="Data\Scripts\DefenseShields\EmitterLogic\EmitterState.cs">
+    <Compile Include="Data\Scripts\DefenseShields\Capabilities\ShieldProjection\EmitterState.cs">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Compile>
+    <Content Include="Data\Scripts\DefenseShields\Capabilities\ShieldProjection\EmitterBlock.txt">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Compile Include="Data\Scripts\DefenseShields\EnhancerLogic\EnhancerBlock.cs">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Compile>
     <Compile Include="Data\Scripts\DefenseShields\EnhancerLogic\EnhancerFields.cs">
@@ -535,6 +554,11 @@
     <Compile Include="Data\Scripts\DefenseShields\EnhancerLogic\EnhancerOther.cs">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Compile>
+    <Compile Include="Data\Scripts\DefenseShields\ModulatorLogic\ModulatorBlock.cs">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Compile>
+    <Compile Include="Data\Scripts\DefenseShields\Registration\DS_Structures.cs" />
+    <Compile Include="Data\Scripts\DefenseShields\Registration\CoreInit.cs" />
     <Compile Include="Data\Scripts\DefenseShields\Session\SessionText.cs">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Compile>
@@ -557,6 +581,24 @@
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Compile>
     <Compile Include="Data\Scripts\DefenseShields\ModulatorLogic\ModulatorOther.cs">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Compile>
+    <Compile Include="Data\Scripts\DefenseShields\ShieldLogic\ShieldBlock.cs">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Compile>
+    <Content Include="Data\Scripts\DefenseShields\ShieldLogic\ShieldHeatBackup.txt">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Compile Include="Data\Scripts\DefenseShields\ShieldLogic\VanillaWeaponSupport\MissileIntercept.cs">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Compile>
+    <Compile Include="Data\Scripts\DefenseShields\ShieldLogic\VanillaWeaponSupport\VanillaSupport.cs">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Compile>
+    <Compile Include="Data\Scripts\DefenseShields\ShieldLogic\VanillaWeaponSupport\ProjectileIntercept.cs">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Compile>
+    <Compile Include="Data\Scripts\DefenseShields\SupportBlocks\O2GenBlocks.cs">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Compile>
     <Compile Include="Data\Scripts\DefenseShields\SupportClasses\Collision\Ellipsoid\BoundingEllipsoid.cs">
@@ -709,7 +751,7 @@
     <Compile Include="Data\Scripts\DefenseShields\ModulatorLogic\ModulatorRun.cs">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Compile>
-    <Compile Include="Data\Scripts\DefenseShields\EmitterLogic\EmittersRun.cs">
+    <Compile Include="Data\Scripts\DefenseShields\Capabilities\ShieldProjection\EmittersRun.cs">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Compile>
     <Compile Include="Data\Scripts\DefenseShields\Config\ControllerData.cs">
@@ -775,7 +817,22 @@
     <Compile Include="Data\Scripts\DefenseShields\SupportClasses\Utils.cs">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Compile>
-    <Compile Include="Data\Scripts\DefenseShields\SupportClasses\Render.cs">
+    <Content Include="Data\Scripts\DefenseShields\SupportClasses\Visuals\EnhancedVisuals\Options.txt" />
+    <Content Include="Data\Scripts\DefenseShields\SupportClasses\Visuals\EnhancedVisuals\_README.txt" />
+    <Compile Include="Data\Scripts\DefenseShields\SupportClasses\Visuals\EnhancedVisuals\DefenseShieldsIntegration.cs" />
+    <Compile Include="Data\Scripts\DefenseShields\SupportClasses\Visuals\EnhancedVisuals\DetectionFrame.cs" />
+    <Compile Include="Data\Scripts\DefenseShields\SupportClasses\Visuals\EnhancedVisuals\ShieldAnimationWorker.cs" />
+    <Compile Include="Data\Scripts\DefenseShields\SupportClasses\Visuals\EnhancedVisuals\ShieldAnimation.cs" />
+    <Compile Include="Data\Scripts\DefenseShields\SupportClasses\Visuals\EnhancedVisuals\ShieldDebris.cs" />
+    <Compile Include="Data\Scripts\DefenseShields\SupportClasses\Visuals\EnhancedVisuals\ShieldMesh.cs" />
+    <Compile Include="Data\Scripts\DefenseShields\SupportClasses\Visuals\EnhancedVisuals\ShieldOctahedron.cs" />
+    <Content Include="Data\Scripts\DefenseShields\SupportClasses\Visuals\EnhancedVisuals\ShieldSurface_backup.txt" />
+    <Compile Include="Data\Scripts\DefenseShields\SupportClasses\Visuals\EnhancedVisuals\ShieldSurface.cs" />
+    <Compile Include="Data\Scripts\DefenseShields\SupportClasses\Visuals\EnhancedVisuals\ShieldTypes.cs" />
+    <Compile Include="Data\Scripts\DefenseShields\SupportClasses\Visuals\EnhancedVisuals\ShieldVisualConfig.cs" />
+    <Content Include="Data\Scripts\DefenseShields\SupportClasses\Visuals\EnhancedVisuals\VisualSystem_backup.txt" />
+    <Compile Include="Data\Scripts\DefenseShields\SupportClasses\Visuals\EnhancedVisuals\VisualSystem.cs" />
+    <Compile Include="Data\Scripts\DefenseShields\SupportClasses\Visuals\Render.cs">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Compile>
     <Compile Include="Data\Scripts\DefenseShields\ShieldLogic\ShieldHeat.cs">
@@ -785,7 +842,15 @@
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Compile>
   </ItemGroup>
-  <ItemGroup />
+  <ItemGroup>
+    <Folder Include="Data\Scripts\DefenseShields\Capabilities\Authentication\" />
+    <Folder Include="Data\Scripts\DefenseShields\Capabilities\DamageModulation\" />
+    <Folder Include="Data\Scripts\DefenseShields\Capabilities\Enhancement\" />
+    <Folder Include="Data\Scripts\DefenseShields\Capabilities\EwarProtection\" />
+    <Folder Include="Data\Scripts\DefenseShields\Capabilities\Reinforcement\" />
+    <Folder Include="Data\Scripts\DefenseShields\Capabilities\ShieldGeometry\" />
+    <Folder Include="Data\Scripts\DefenseShields\EmitterLogic\" />
+  </ItemGroup>
   <ItemGroup>
     <Service Include="{508349B6-6B84-4DF5-91F0-309BEEBAD82D}" />
   </ItemGroup>
@@ -982,6 +1047,7 @@
     <Content Include="Textures\crosshair_center.dds">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
+    <Content Include="Textures\DSEnhancedVisuals\Hex.dds" />
     <Content Include="Textures\DS_Control-bak2.dds">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
@@ -1445,9 +1511,6 @@
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
     <Content Include="Textures\Particles\StepFadeGlass.dds">
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-    </Content>
-    <Content Include="thumb.png">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
   </ItemGroup>

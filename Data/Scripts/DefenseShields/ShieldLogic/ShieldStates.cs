@@ -412,6 +412,8 @@ namespace DefenseShields
         {
             var primeMode = ShieldMode == ShieldType.Station && IsStatic && ShieldComp.StationEmitter == null;
             var betaMode = ShieldMode != ShieldType.Station && !IsStatic && ShieldComp.ShipEmitter == null;
+
+
             var notStation = ShieldMode != ShieldType.Station && IsStatic;
             var notShip = ShieldMode == ShieldType.Station && !IsStatic;
             var unKnown = ShieldMode == ShieldType.Unknown;

@@ -1,15 +1,14 @@
-﻿using System.Text;
+﻿using System;
+using System.Text;
+using System.Collections.Generic;
+using Sandbox.ModAPI;
+using Sandbox.ModAPI.Interfaces.Terminal;
+using VRage.ModAPI;
+using VRage.Utils;
+using VRageMath;
 
 namespace DefenseShields.Control
 {
-    using System;
-    using System.Collections.Generic;
-    using Sandbox.ModAPI;
-    using Sandbox.ModAPI.Interfaces.Terminal;
-    using VRage.ModAPI;
-    using VRage.Utils;
-    using VRageMath;
-
     public static class TerminalHelpers
     {
         internal static IMyTerminalControlOnOffSwitch AddOnOff<T>(T block, string name, string title, string tooltip, string onText, string offText, Func<IMyTerminalBlock, bool> getter, Action<IMyTerminalBlock, bool> setter, Func<IMyTerminalBlock, bool> enabledGetter = null, Func<IMyTerminalBlock, bool> visibleGetter = null) where T : IMyTerminalBlock
@@ -104,7 +103,7 @@ namespace DefenseShields.Control
             MyAPIGateway.TerminalControls.AddControl<T>(s);
             return s;
         }
-
+        
         internal static IMyTerminalControlCombobox AddCombobox<T>(T block, string name, string title, string tooltip, Func<IMyTerminalBlock, long> getter, Action<IMyTerminalBlock, long> setter, Action<List<MyTerminalControlComboBoxItem>> fillAction, Func<IMyTerminalBlock, bool> enabledGetter = null, Func<IMyTerminalBlock, bool> visibleGetter = null) where T : IMyTerminalBlock
         {
             var cmb = MyAPIGateway.TerminalControls.CreateControl<IMyTerminalControlCombobox, T>(name);
@@ -117,6 +116,7 @@ namespace DefenseShields.Control
             cmb.ComboBoxContent = fillAction;
             cmb.Getter = getter;
             cmb.Setter = setter;
+
             MyAPIGateway.TerminalControls.AddControl<T>(cmb);
             return cmb;
         }
@@ -206,9 +206,9 @@ namespace DefenseShields.Control
             return c;
         }
 
-        private static Func<IMyTerminalBlock, bool> GetDefaultEnabled()
+        internal static Func<IMyTerminalBlock, bool> GetDefaultEnabled()
         {
-            return b => b.BlockDefinition.SubtypeId.StartsWith("DSControl");
+            return b => DefenseShieldInit.ShieldControllerDefinitions.ContainsKey(b.BlockDefinition.SubtypeName);
         }
     }
 }

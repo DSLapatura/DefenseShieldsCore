@@ -119,10 +119,12 @@ namespace DefenseShields.Support
                 if (unPackedData.Version <= 85)
                     Session.Enforced.DisableLineOfSight = DisableLineOfSight;
 
+                /*
                 if (Session.Enforced.BaseScaler == 10)
                 {
                     Session.Enforced.MaintenanceCost = BaseScaler;
                 }
+                */
 
                 Session.Enforced.Version = Version;
                 UpdateConfigFile(unPackCfg);
@@ -561,14 +563,18 @@ namespace DefenseShields.Support
             return surfaceArea;
         }
 
-        public static bool DistanceCheck(IMyCubeBlock block, int x, double range)
+        /// <summary>
+        /// check local player is inside given range to block
+        /// </summary>
+        /// <returns>true if player is inside range</returns>
+        public static bool DistanceCheck(IMyCubeBlock block, int distance, double additionalDistance = 1)
         {
             if (MyAPIGateway.Session.Player.Character == null) return false;
 
             var pPosition = MyAPIGateway.Session.Player.Character.PositionComp.WorldVolume.Center;
             var cPosition = block.CubeGrid.PositionComp.WorldVolume.Center;
-            var dist = Vector3D.DistanceSquared(cPosition, pPosition) <= (x + range) * (x + range);
-            return dist;
+            var isInside = Vector3D.DistanceSquared(cPosition, pPosition) <= (distance + additionalDistance) * (distance + additionalDistance);
+            return isInside;
         }
 
         public static double GetFit(int size)

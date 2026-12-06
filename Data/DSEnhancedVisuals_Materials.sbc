@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Definitions xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+  <TransparentMaterials>
+    <TransparentMaterial>
+      <Id><TypeId>TransparentMaterialDefinition</TypeId><SubtypeId>DSEnhancedVisuals_HexTile</SubtypeId></Id>
+      <Texture>Textures\DSEnhancedVisuals\Hex.dds</Texture>
+      <TextureType>FileTexture</TextureType>
+      <UseAtlas>false</UseAtlas>
+      <CanBeAffectedByOtherLights>false</CanBeAffectedByOtherLights>
+      <AlphaMistingEnable>false</AlphaMistingEnable>
+      <AlphaSaturation>1</AlphaSaturation>
+      <SoftParticleDistanceScale>0.01</SoftParticleDistanceScale>
+      <TriangleFaceCulling>false</TriangleFaceCulling>
+      <Reflectivity>0</Reflectivity>
+      <Color><X>10</X><Y>10</Y><Z>10</Z><W>1</W></Color>
+    </TransparentMaterial>
+  </TransparentMaterials>
+</Definitions>

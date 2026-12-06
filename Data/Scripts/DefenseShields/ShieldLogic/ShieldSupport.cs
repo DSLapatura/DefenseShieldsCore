@@ -1,7 +1,9 @@
 ﻿using System;
+using System.Collections.Generic;
 using VRage.Game;
 using VRage.Game.Entity;
 using VRage.Game.ModAPI.Interfaces;
+using VRage.ModAPI;
 
 namespace DefenseShields
 {
@@ -15,6 +17,8 @@ namespace DefenseShields
     public partial class DefenseShields
     {
         #region Shield Support Blocks
+
+
         public void GetModulationInfo()
         {
             var update = false;
@@ -23,9 +27,9 @@ namespace DefenseShields
                 float modEnergyRatio;
                 float modKineticRatio;
                 ComputeModBonus(ShieldComp.Modulator, out modEnergyRatio, out modKineticRatio);
-                if (!DsState.State.ModulateEnergy.Equals(modKineticRatio) || !DsState.State.ModulateKinetic.Equals(modEnergyRatio) || !EwarProtection.Equals(ShieldComp.Modulator.ModSet.Settings.EmpEnabled) || !DsState.State.ReInforce.Equals(ShieldComp.Modulator.ModSet.Settings.ReInforceEnabled)) update = true;
-                DsState.State.ModulateEnergy = modKineticRatio;
-                DsState.State.ModulateKinetic = modEnergyRatio;
+                if (!DsState.State.KineticDamageMult.Equals(modKineticRatio) || !DsState.State.EnergyDamageMult.Equals(modEnergyRatio) || !EwarProtection.Equals(ShieldComp.Modulator.ModSet.Settings.EmpEnabled) || !DsState.State.ReInforce.Equals(ShieldComp.Modulator.ModSet.Settings.ReInforceEnabled)) update = true;
+                DsState.State.KineticDamageMult = modKineticRatio;
+                DsState.State.EnergyDamageMult = modEnergyRatio;
                 if (DsState.State.Enhancer)
                 {
                     EwarProtection = ShieldComp.Modulator.ModSet.Settings.EmpEnabled;
@@ -40,9 +44,9 @@ namespace DefenseShields
             }
             else if (_tick - InitTick > 30)
             {
-                if (!DsState.State.ModulateEnergy.Equals(1f) || !DsState.State.ModulateKinetic.Equals(1f) || EwarProtection || DsState.State.ReInforce) update = true;
-                DsState.State.ModulateEnergy = 1f;
-                DsState.State.ModulateKinetic = 1f;
+                if (!DsState.State.KineticDamageMult.Equals(1f) || !DsState.State.EnergyDamageMult.Equals(1f) || EwarProtection || DsState.State.ReInforce) update = true;
+                DsState.State.KineticDamageMult = 1f;
+                DsState.State.EnergyDamageMult = 1f;
                 EwarProtection = false;
                 DsState.State.ReInforce = false;
                 if (_isServer && update)
@@ -143,11 +147,11 @@ namespace DefenseShields
             var update = false;
             if (ShieldComp.Enhancer != null && ShieldComp.Enhancer.EnhState.State.Online)
             {
-                if (!DsState.State.EnhancerPowerMulti.Equals(2) || !DsState.State.EnhancerProtMulti.Equals(1000) || !DsState.State.Enhancer) update = true;
-                DsState.State.EnhancerPowerMulti = 2;
+                if (_enhancements == null || !DsState.State.Enhancer) update = true;
+                _enhancements = ShieldComp.Enhancer.ShieldEnhancerDef.Enhancement;
+                DsState.State.EnhancerPowerMulti = _enhancements.ShieldPowerCostMultiplier;
                 DsState.State.EnhancerProtMulti = 1000;
                 DsState.State.Enhancer = true;
-                
                 if (update) {
                     UpdateDimensions = true;
                     StateChangeRequest = true;
@@ -155,10 +159,11 @@ namespace DefenseShields
             }
             else if (_tick - InitTick > 30)
             {
-                if (!DsState.State.EnhancerPowerMulti.Equals(1) || !DsState.State.EnhancerProtMulti.Equals(1) || DsState.State.Enhancer) update = true;
+                if (_enhancements != null || DsState.State.Enhancer) update = true;
                 DsState.State.EnhancerPowerMulti = 1;
                 DsState.State.EnhancerProtMulti = 1;
                 DsState.State.Enhancer = false;
+                _enhancements = null;
                 if (!DsState.State.Overload) DsState.State.ReInforce = false;
                 
                 if (update) {
@@ -280,7 +285,7 @@ namespace DefenseShields
             return Math.Abs(ShieldRedirectState.X) + Math.Abs(ShieldRedirectState.Y) + Math.Abs(ShieldRedirectState.Z);
         }
 
-        private double GetPenChance()
+        internal double GetPenChance()
         {
             var shuntedFaces = ShuntedSideCount();
             var reinforcedPercent = DsSet.Settings.SideShunting && shuntedFaces > 0 ? DsState.State.ShieldPercent + (shuntedFaces * 8) : DsState.State.ShieldPercent;
@@ -292,11 +297,8 @@ namespace DefenseShields
             if (heatedEnforcedPercent < penStartThreshold)
             {
                 double x = MathHelperD.Clamp(heatedEnforcedPercent + penStart, 0, 100);
-                double a = 0.0001;
-                double b = -0.02;
-                double c = 1.0;
 
-                penChance = (float)((a * Math.Pow(x, 2)) + (b * x) + c);
+                penChance = ApiLogics.CalculatePenChance(x, this);
             }
 
             var roundedPenChance = Math.Round(penChance * 100, 3);

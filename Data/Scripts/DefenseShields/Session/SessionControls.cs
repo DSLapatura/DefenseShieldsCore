@@ -1,17 +1,19 @@
-﻿using VRageMath;
+﻿using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+using Sandbox.Game.Localization;
+using Sandbox.ModAPI;
+using Sandbox.ModAPI.Interfaces.Terminal;
+using VRage.ModAPI;
+using VRage.Utils;
+using VRageMath;
 
 namespace DefenseShields
 {
-    using System;
-    using System.Collections.Generic;
-    using System.Linq;
-    using System.Text;
+
     using Control;
     using Support;
-    using Sandbox.Game.Localization;
-    using Sandbox.ModAPI;
-    using Sandbox.ModAPI.Interfaces.Terminal;
-    using VRage.ModAPI;
 
     public partial class Session
     {
@@ -32,12 +34,14 @@ namespace DefenseShields
             }
         }
 
+        public const string DSShellSelectActionID = "DS-C_ShellSelect";
         public void CreateControllerElements(IMyTerminalBlock block)
         {
             try
             {
                 if (DsControl) return;
-                var comp = block?.GameLogic?.GetAs<DefenseShields>();
+                var comp = block?.GameLogic?.GetAs<DefenseShieldsBlock>()?.shieldLogic;
+
                 HeatSink = TerminalHelpers.AddButton(comp?.Shield, "DS-SinkHeat", Localization.GetText("TerminalHeatSink"), Localization.GetText("TerminalHeatSinkTooltip"), DsUi.HeatSinkAction, DsUi.HeatSinkEnable, DsUi.HeatSinkVis);
                 TerminalHelpers.Separator(comp?.Shield, "DS-C_sep0");
                 ToggleShield = TerminalHelpers.AddOnOff(comp?.Shield, "DS-C_ToggleShield", Localization.GetText("TerminalToggleShieldTitle"), Localization.GetText("TerminalToggleShieldTooltip"), Localization.GetText("TerminalSwitchUp"), Localization.GetText("TerminalSwitchDown"), DsUi.GetRaiseShield, DsUi.SetRaiseShield);
@@ -85,7 +89,10 @@ namespace DefenseShields
                 BatteryBoostCheckBox = TerminalHelpers.AddCheckbox(comp?.Shield, "DS-C_UseBatteries", Localization.GetText("TerminalBatteryBoostCheckBoxTitle"), Localization.GetText("TerminalBatteryBoostCheckBoxTooltip"), DsUi.GetBatteries, DsUi.SetBatteries);
                 SendToHudCheckBox = TerminalHelpers.AddCheckbox(comp?.Shield, "DS-C_HideIcon", Localization.GetText("TerminalSendToHudCheckBoxTitle"), Localization.GetText("TerminalSendToHudCheckBoxTooltip"), DsUi.GetSendToHud, DsUi.SetSendToHud);
                 TerminalHelpers.Separator(comp?.Shield, "DS-C_sep5");
-                ShellSelect = TerminalHelpers.AddCombobox(comp?.Shield, "DS-C_ShellSelect", Localization.GetText("TerminalShellSelectTitle"), Localization.GetText("TerminalShellSelectTooltip"), DsUi.GetShell, DsUi.SetShell, DsUi.ListShell);
+
+
+                ShellSelect = AddShellSelectCombobox(comp?.Shield); //TerminalHelpers.AddCombobox(comp?.Shield, "DS-C_ShellSelect", Localization.GetText("TerminalShellSelectTitle"), Localization.GetText("TerminalShellSelectTooltip"), DsUi.GetShell, DsUi.SetShell, DsUi.ListShell);
+
 
                 ShellVisibility = TerminalHelpers.AddCombobox(comp?.Shield, "DS-C_ShellSelect", Localization.GetText("TerminalShellVisibilityTitle"), Localization.GetText("TerminalShellVisibilityTooltip"), DsUi.GetVisible, DsUi.SetVisible, DsUi.ListVisible);
 
@@ -173,7 +180,7 @@ namespace DefenseShields
 
         internal static void TerminalDepthIncrease(IMyTerminalBlock blk)
         {
-            var comp = blk?.GameLogic?.GetAs<DefenseShields>();
+            var comp = blk?.GameLogic?.GetAs<DefenseShieldsBlock>()?.shieldLogic;
             if (comp == null)
                 return;
 
@@ -185,7 +192,7 @@ namespace DefenseShields
 
         internal static void TerminalActionDepthDecrease(IMyTerminalBlock blk)
         {
-            var comp = blk?.GameLogic?.GetAs<DefenseShields>();
+            var comp = blk?.GameLogic?.GetAs<DefenseShieldsBlock>()?.shieldLogic;
             if (comp == null)
                 return;
 
@@ -197,7 +204,7 @@ namespace DefenseShields
 
         internal static void TerminalActioWidthIncrease(IMyTerminalBlock blk)
         {
-            var comp = blk?.GameLogic?.GetAs<DefenseShields>();
+            var comp = blk?.GameLogic?.GetAs<DefenseShieldsBlock>()?.shieldLogic;
             if (comp == null)
                 return;
             var max = comp.ShieldMode == DefenseShields.ShieldType.Station ? 70 : 39;
@@ -208,7 +215,7 @@ namespace DefenseShields
 
         internal static void TerminalActionWidthDecrease(IMyTerminalBlock blk)
         {
-            var comp = blk?.GameLogic?.GetAs<DefenseShields>();
+            var comp = blk?.GameLogic?.GetAs<DefenseShieldsBlock>()?.shieldLogic;
             if (comp == null)
                 return;
 
@@ -220,7 +227,7 @@ namespace DefenseShields
 
         internal static void TerminalActioHeightIncrease(IMyTerminalBlock blk)
         {
-            var comp = blk?.GameLogic?.GetAs<DefenseShields>();
+            var comp = blk?.GameLogic?.GetAs<DefenseShieldsBlock>()?.shieldLogic;
             if (comp == null)
                 return;
 
@@ -232,7 +239,7 @@ namespace DefenseShields
 
         internal static void TerminalActionHeightDecrease(IMyTerminalBlock blk)
         {
-            var comp = blk?.GameLogic?.GetAs<DefenseShields>();
+            var comp = blk?.GameLogic?.GetAs<DefenseShieldsBlock>()?.shieldLogic;
             if (comp == null)
                 return;
 
@@ -244,7 +251,7 @@ namespace DefenseShields
 
         internal static void TerminalActioFitSizeIncrease(IMyTerminalBlock blk)
         {
-            var comp = blk?.GameLogic?.GetAs<DefenseShields>();
+            var comp = blk?.GameLogic?.GetAs<DefenseShieldsBlock>()?.shieldLogic;
             if (comp == null)
                 return;
 
@@ -255,7 +262,7 @@ namespace DefenseShields
 
         internal static void TerminalActionFitSizeDecrease(IMyTerminalBlock blk)
         {
-            var comp = blk?.GameLogic?.GetAs<DefenseShields>();
+            var comp = blk?.GameLogic?.GetAs<DefenseShieldsBlock>()?.shieldLogic;
             if (comp == null)
                 return;
 
@@ -266,41 +273,41 @@ namespace DefenseShields
 
         internal static bool HasShield(IMyTerminalBlock block)
         {
-            var comp = block?.GameLogic?.GetAs<DefenseShields>();
+            var comp = block?.GameLogic?.GetAs<DefenseShieldsBlock>()?.shieldLogic;
             return comp != null;
         }
 
         internal static void FitSizeWriter(IMyTerminalBlock blk, StringBuilder sb)
         {
-            var comp = blk?.GameLogic?.GetAs<DefenseShields>();
+            var comp = blk?.GameLogic?.GetAs<DefenseShieldsBlock>()?.shieldLogic;
             if (comp == null) return;
             sb.Append(comp.DsSet.Settings.Fit);
         }
 
         internal static void DepthWriter(IMyTerminalBlock blk, StringBuilder sb)
         {
-            var comp = blk?.GameLogic?.GetAs<DefenseShields>();
+            var comp = blk?.GameLogic?.GetAs<DefenseShieldsBlock>()?.shieldLogic;
             if (comp == null) return;
             sb.Append(DsUi.GetOffsetDepth(blk));
         }
 
         internal static void WidthWriter(IMyTerminalBlock blk, StringBuilder sb)
         {
-            var comp = blk?.GameLogic?.GetAs<DefenseShields>();
+            var comp = blk?.GameLogic?.GetAs<DefenseShieldsBlock>()?.shieldLogic;
             if (comp == null) return;
             sb.Append(DsUi.GetOffsetWidth(blk));
         }
 
         internal static void HeightWriter(IMyTerminalBlock blk, StringBuilder sb)
         {
-            var comp = blk?.GameLogic?.GetAs<DefenseShields>();
+            var comp = blk?.GameLogic?.GetAs<DefenseShieldsBlock>()?.shieldLogic;
             if (comp == null) return;
             sb.Append(DsUi.GetOffsetHeight(blk));
         }
 
         internal static bool IsController(IMyTerminalBlock blk)
         {
-            var comp = blk?.GameLogic?.GetAs<DefenseShields>();
+            var comp = blk?.GameLogic?.GetAs<DefenseShieldsBlock>()?.shieldLogic;
             return comp != null;
         }
 
@@ -521,21 +528,24 @@ namespace DefenseShields
             try
             {
                 LastTerminalId = tBlock.EntityId;
-                switch (tBlock.BlockDefinition.SubtypeId)
+                if (DefenseShieldInit.ShieldControllerDefinitions.ContainsKey(tBlock.BlockDefinition.SubtypeId))
                 {
-                    case "LargeShieldModulator":
-                    case "SmallShieldModulator":
-                        SetCustomDataToPassword(myTerminalControls);
-                        break;
-                    case "DSControlLarge":
-                    case "DSControlSmall":
-                    case "DSControlTable":
-                        SetCustomDataToShieldFreq(myTerminalControls);
-                        break;
-                    default:
-                        if (!CustomDataReset) ResetCustomData(myTerminalControls);
-                        break;
+                    SetCustomDataToShieldFreq(myTerminalControls);
                 }
+                else
+                {
+                    switch (tBlock.BlockDefinition.SubtypeId)
+                    {
+                        case "LargeShieldModulator":
+                        case "SmallShieldModulator":
+                            SetCustomDataToPassword(myTerminalControls);
+                            break;
+                        default:
+                            if (!CustomDataReset) ResetCustomData(myTerminalControls);
+                            break;
+                    }
+                }
+
             }
             catch (Exception ex) { Log.Line($"Exception in CustomControls: {ex}"); }
         }
@@ -1035,6 +1045,35 @@ namespace DefenseShields
                 MyAPIGateway.TerminalControls.AddAction<T>(a);
             }
         }
+
+        internal static IMyTerminalControlCombobox AddShellSelectCombobox(IMyUpgradeModule block)
+        {
+            var cmb = MyAPIGateway.TerminalControls.CreateControl<IMyTerminalControlCombobox, IMyUpgradeModule>(DSShellSelectActionID);
+            var d = TerminalHelpers.GetDefaultEnabled();
+
+            cmb.Title = MyStringId.GetOrCompute(Localization.GetText("TerminalShellSelectTitle"));
+            cmb.Tooltip = MyStringId.GetOrCompute(Localization.GetText("TerminalShellSelectTooltip"));
+            cmb.Enabled = d;
+            cmb.Visible = DsUi.DisplayShellSelection;
+            cmb.Getter = DsUi.GetShell;
+            cmb.Setter = DsUi.SetShell;
+
+            MyAPIGateway.TerminalControls.AddControl<IMyUpgradeModule>(cmb);
+            MyAPIGateway.TerminalControls.CustomControlGetter += ShellSelectCustomControl;
+
+            return cmb;
+        }
+
+        internal static void ShellSelectCustomControl(IMyTerminalBlock block, List<IMyTerminalControl> controls)
+        {
+            var combo = controls.Find(x => x.Id == DSShellSelectActionID) as IMyTerminalControlCombobox;
+
+            if (combo == null)
+                return;
+
+            combo.ComboBoxContent = items => DsUi.ListShell(block, items);
+        }
+
         #endregion
     }
 }

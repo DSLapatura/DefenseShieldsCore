@@ -45,6 +45,7 @@ namespace DefenseShields
             [ProtoMember(15)] public bool DisableKeys = true;
             [ProtoMember(16)] public int MaxHitRings = 7;
             [ProtoMember(17)] public bool ShowHitRings = true;
+            [ProtoMember(18)] public bool UseEnhancedVisuals = true;
 
             internal void UpdateKey(MyKeys key, string value, UiInput uiInput)
             {

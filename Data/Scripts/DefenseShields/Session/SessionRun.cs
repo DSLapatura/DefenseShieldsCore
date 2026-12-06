@@ -8,6 +8,9 @@
     using VRage.Game.Components;
     using VRage.Utils;
     using VRageMath;
+
+    using DSEnhancedVisuals;
+
     using MyVisualScriptLogicProvider = Sandbox.Game.MyVisualScriptLogicProvider;
 
     [MySessionComponentDescriptor(MyUpdateOrder.BeforeSimulation | MyUpdateOrder.Simulation, int.MaxValue - 3)]
@@ -18,6 +21,21 @@
         {
             try
             {
+                foreach (var mod in MyAPIGateway.Session.Mods)
+                {
+                    if (mod.PublishedFileId == 540003236)
+                    {
+                        ThyaImages = true;
+                    }
+                    if (false)
+                    {
+                        ShutDown = true;
+                        return;
+                    }
+                }
+                    
+
+
                 MpActive = MyAPIGateway.Multiplayer.MultiplayerActive;
                 IsServer = MyAPIGateway.Multiplayer.IsServer;
                 DedicatedServer = MyAPIGateway.Utilities.IsDedicated;
@@ -73,9 +91,6 @@
 
                 if (!IsServer) RequestEnforcement(MyAPIGateway.Multiplayer.MyId);
 
-                foreach (var mod in MyAPIGateway.Session.Mods)
-                    if (mod.PublishedFileId == 540003236) ThyaImages = true;
-
                 HudNotify = MyAPIGateway.Utilities.CreateNotification("", 2000, "UrlHighlight"); ;
                 if (HandlesInput)
                     MyAPIGateway.Utilities.MessageEntered += ChatMessageSet;
@@ -83,6 +98,8 @@
                 GenerateButtonMap();
                 Settings = new ShieldSettings(this);
 
+
+                MissileDetector.BeforeStart();
             }
             catch (Exception ex) { Log.Line($"Exception in BeforeStart: {ex}"); }
         }
@@ -125,6 +142,8 @@
                 if (s.GridIsMobile && !s.Asleep) s.MobileUpdate();
 
             WebMonitor();
+
+            EnhancedVisuals.Update();
         }
         #endregion
 
@@ -135,6 +154,7 @@
             if (DedicatedServer) return;
             try
             {
+                EnhancedVisuals.Draw();
                 var compCount = Controllers.Count;
                 CameraMatrix = Session.Camera.WorldMatrix;
                 CameraPos = CameraMatrix.Translation;
@@ -249,7 +269,9 @@
 
         protected override void UnloadData()
         {
+            EnhancedVisuals.Unload();
             ApiServer.Unload();
+            MissileDetector.Unload();
             Instance = null;
             HudComp = null;
             Enforced = null;
@@ -267,7 +289,13 @@
 
             MyAPIGateway.Session.OnSessionReady -= OnSessionReady;
 
-            if (!DedicatedServer) MyAPIGateway.TerminalControls.CustomControlGetter -= CustomControls;
+
+
+            if (!DedicatedServer)
+            {
+                MyAPIGateway.TerminalControls.CustomControlGetter -= ShellSelectCustomControl;
+                MyAPIGateway.TerminalControls.CustomControlGetter -= CustomControls;
+            } 
 
             //Terminate();
             Log.Line("Logging stopped.");

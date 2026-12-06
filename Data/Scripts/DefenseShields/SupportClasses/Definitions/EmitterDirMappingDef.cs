@@ -3,6 +3,7 @@ using VRageMath;
 
 namespace DefenseShields.Support
 {
+    /*
     public class EmitterDefinition
     {
         public readonly Dictionary<Vector3, MappingDefinition> Def = new Dictionary<Vector3, MappingDefinition>
@@ -29,4 +30,5 @@ namespace DefenseShields.Support
         public Emitters Assigned;
         public float Max;
     }
+    */
 }

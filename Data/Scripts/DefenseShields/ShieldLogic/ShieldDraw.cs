@@ -168,18 +168,10 @@ namespace DefenseShields
             if (_tick20) _viewInShield = CustomCollision.PointInShield(MyAPIGateway.Session.Camera.WorldMatrix.Translation, DetectMatrixOutsideInv);
             if (reInforce)
                 _hideShield = false;
-            else if (_tick20 && _hideColor && !_supressedColor && _viewInShield)
-            {
-                _modelPassive = ModelLowReflective;
-                UpdatePassiveModel();
-                _supressedColor = true;
-                _hideShield = false;
-            }
-            else if (_tick20 && _supressedColor && _hideColor && !_viewInShield)
+            else if (_tick20 && _hideColor && !_viewInShield)
             {
                 SelectPassiveShell();
                 UpdatePassiveModel();
-                _supressedColor = false;
                 _hideShield = false;
             }
 

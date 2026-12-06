@@ -18,7 +18,8 @@ namespace DefenseShields
             {
                 MyAPIGateway.Parallel.ForEach(FunctionalShields.Keys, s =>
                 {
-                    if (s.MarkedForClose || !s.Warming) return;
+                    
+                    if ((s.blockComp?.MarkedForClose ?? true) || !s.Warming) return;
                     var reInforce = s.DsState.State.ReInforce;
                     if (!IsServer)
                     {
@@ -535,7 +536,7 @@ namespace DefenseShields
             MyAPIGateway.Parallel.For(0, WebWrapper.Count, i =>
             {
                 var shield = WebWrapper[i];
-                if (shield == null || shield.MarkedForClose) return;
+                if (shield == null || (shield.blockComp?.MarkedForClose ?? true)) return;
                 if (!shield.VoxelsToIntersect.IsEmpty) MyAPIGateway.Parallel.StartBackground(shield.VoxelIntersect);
                 
                 if (!shield.WebEnts.IsEmpty) {

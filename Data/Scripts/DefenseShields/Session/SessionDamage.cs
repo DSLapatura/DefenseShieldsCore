@@ -1,5 +1,6 @@
 ﻿using Sandbox.ModAPI;
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using DefenseShields.Support;
 using Sandbox.Game.Entities;
@@ -20,12 +21,35 @@ namespace DefenseShields
         private MyEntity _previousEnt;
         private long _previousEntId = -1;
 
+        public static KeyValuePair<long, Vector3D> VanillaProjectileHit = new KeyValuePair<long, Vector3D>(-1, new Vector3D());
+        private KeyValuePair<long, Vector3D> vanillaHitCache = new KeyValuePair<long, Vector3D>(-1, new Vector3D());
+
+        internal static readonly ConcurrentDictionary<long, byte> VanillaMissileShooter = new ConcurrentDictionary<long, byte>();
+
         public void CheckDamage(object target, ref MyDamageInformation info)
         {
             try
             {
                 var damageType = info.Type;
-                if (damageType == MpIgnoreDamage || damageType == MyDamageType.Drill || damageType == MyDamageType.Grind || ManagedAttackers.ContainsKey(info.AttackerId)) return;
+                if (damageType == MpIgnoreDamage 
+                    || damageType == MyDamageType.Drill 
+                    || damageType == MyDamageType.Grind)
+                    return;
+                
+                if (DefenseShields.EnableVanillaAmmoDetector)
+                {
+                    vanillaHitCache = VanillaProjectileHit;
+                    if (ManagedAttackers.ContainsKey(info.AttackerId))
+                    {
+                        if (VanillaProjectileHit.Key == -1) return;
+                        else
+                        {
+                            VanillaProjectileHit = new KeyValuePair<long, Vector3D>(-1, new Vector3D());
+                        }
+                    }
+                    else if (VanillaMissileShooter.ContainsKey(info.AttackerId)) return;
+                }
+                else if (ManagedAttackers.ContainsKey(info.AttackerId)) return;
                 var block = target as IMySlimBlock;
                 if (block != null)
                 {
@@ -45,9 +69,11 @@ namespace DefenseShields
 
                     MyEntity trueAttacker = null;
                     var isVoxelBase = false;
-
+                    var isDeformationDmg = damageType == MyDamageType.Deformation;
+                    var isExplosionDmg = damageType == MyDamageType.Explosion;
                     try
                     {
+
                         if (hostileEnt != null)
                         {
                             MyCubeGrid grid;
@@ -60,6 +86,30 @@ namespace DefenseShields
                                 if (trueAttacker is MyVoxelBase) isVoxelBase = true;
                             }
                             else trueAttacker = grid;
+
+                            //ProjectileIntercept has result
+                            if (DefenseShields.EnableVanillaAmmoDetector && DefenseShields.EnableVanillaAmmoDetector && vanillaHitCache.Key != -1)
+                            {
+                                var ds = block?.FatBlock?.GameLogic?.GetAs<DefenseShieldsBlock>()?.shieldLogic;
+                                if (ds != null)
+                                {
+                                    if (vanillaHitCache.Key == block.FatBlock.EntityId)
+                                    {
+                                        var bullet = damageType == MyDamageType.Bullet;
+                                        if (bullet) info.Amount *= ds.DsState.State.KineticDamageMult;
+                                        else info.Amount *= ds.DsState.State.EnergyDamageMult;
+
+                                        var pos = vanillaHitCache.Value;
+                                        var dmg = info.Amount;
+                                        ds.ChargeMgr.DoDamage(dmg, dmg, !bullet, pos, false, true);
+                                        info.Amount = 0f;
+                                    }
+                                    return;
+                                }
+                                else return;
+                            }
+
+
                             protectors.LastAttackerWasInside = true;
                             Vector3D originHit;
                             block.ComputeWorldCenter(out originHit);
@@ -69,6 +119,7 @@ namespace DefenseShields
                             var testDir = Vector3D.Normalize(line.From - line.To);
                             var ray = new RayD(line.From, -testDir);
                             var hitDist = double.MaxValue;
+
                             foreach (var shield in protectors.Shields.Keys)
                             {
                                 shield.Asleep = false;
@@ -108,8 +159,6 @@ namespace DefenseShields
                                 info.Amount = 0;
                                 return;
                             }
-                            var isExplosionDmg = damageType == MyDamageType.Explosion;
-                            var isDeformationDmg = damageType == MyDamageType.Deformation;
 
                             if (isVoxelBase)
                             {
@@ -138,10 +187,11 @@ namespace DefenseShields
                             }
 
                             var bullet = damageType == MyDamageType.Bullet;
-                            if (bullet || isDeformationDmg) info.Amount *= shield.DsState.State.ModulateEnergy;
-                            else info.Amount *= shield.DsState.State.ModulateKinetic;
+                            if (bullet || isDeformationDmg) info.Amount *= shield.DsState.State.KineticDamageMult;
+                            else info.Amount *= shield.DsState.State.EnergyDamageMult;
 
                             var noHits = !DedicatedServer && shield.ChargeMgr.Absorb < 1;
+
                             if (noHits)
                             {
                                 lock (shield.HandlerImpact)
@@ -163,7 +213,9 @@ namespace DefenseShields
                             {
                                 shield.ChargeMgr.KineticDamage += info.Amount;
                                 shield.ChargeMgr.Absorb += info.Amount;
-                                shield.ChargeMgr.AbsorbHeat += info.Amount;
+                                //shield.ChargeMgr.AbsorbHeat += info.Amount;
+                                shield.ChargeMgr.AddHeat(info.Amount);
+                                DSEnhancedVisuals.EnhancedVisuals.BlockHit(shield, trueAttacker, block, info.Amount, !bullet);
                             }
 
                             info.Amount = 0f;
@@ -196,7 +248,8 @@ namespace DefenseShields
                                 iShield.AddShieldHit(attackerId, dmgAmount, damageType, block, false);
                                 iShield.ChargeMgr.Absorb += dmgAmount;
                                 iShield.ChargeMgr.KineticDamage += dmgAmount;
-                                iShield.ChargeMgr.AbsorbHeat += dmgAmount;
+                                //iShield.ChargeMgr.AbsorbHeat += dmgAmount;
+                                iShield.ChargeMgr.AddHeat(dmgAmount);
                             }
                             info.Amount = 0;
                             return;
@@ -239,11 +292,13 @@ namespace DefenseShields
                 }
                 if (MyEntities.TryGetEntityById(attackerId, out _previousEnt))
                 {
-                    if (_emptySpot + 1 >= _nodes.Length) _backingDict.Remove(_nodes[0]);
-                    _nodes[_emptySpot] = attackerId;
-                    _backingDict.Add(attackerId, _previousEnt);
+                    if (_emptySpot >= _nodes.Length)
+                        _emptySpot = 0;
 
-                    if (_emptySpot++ >= _nodes.Length) _emptySpot = 0;
+                    _backingDict.Remove(_nodes[_emptySpot]);
+                    _nodes[_emptySpot] = attackerId;
+                    _backingDict[attackerId] = _previousEnt;
+                    _emptySpot++;
 
                     _previousEntId = attackerId;
                     ent = _previousEnt;

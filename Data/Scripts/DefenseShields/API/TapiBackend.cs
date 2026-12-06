@@ -70,6 +70,17 @@ namespace DefenseShields
             ["IsBlockProtected"] = new Func<IMySlimBlock, bool>(TAPI_IsBlockProtected),
             ["GetLastAttackers"] = new Action<MyEntity, ICollection<MyTuple<long, float, uint>>>(TAPI_GetLastAttackers),
             ["IsFortified"] = new Func<IMyTerminalBlock, bool>(TAPI_IsFortified),
+
+            ["SwitchVanillaWeaponHandler"] = new Action<bool>(TAPI_SwitchVanillaWeaponHandler),
+
+
+            /*
+            ["AddShieldOnHitCallback"] = new Action<IMyTerminalBlock, Action<Vector3D, long, float, bool, int, bool>>(TAPI_AddShieldOnHitCallback),
+            ["RemoveShieldOnHitCallback"] = new Action<IMyTerminalBlock, Action<Vector3D, long, float, bool, int, bool>>(TAPI_RemoveShieldOnHitCallback),
+
+            ["AddShieldDimensionsChangedCallback"] = new Action<IMyTerminalBlock, Action<Vector3D, MatrixD, MatrixD>>(TAPI_AddShieldSizeChage),
+            ["RemoveShieldDimensionsChangedCallback"] = new Action<IMyTerminalBlock, Action<Vector3D, MatrixD, MatrixD>>(TAPI_RemoveShieldSizeChage),
+            */
         };
 
         private readonly Dictionary<string, Delegate> _terminalPbApiMethods = new Dictionary<string, Delegate>()
@@ -154,9 +165,15 @@ namespace DefenseShields
         }
 
         // ModApi only methods below
+
+        private static void TAPI_SwitchVanillaWeaponHandler(bool enabled)
+        {
+            DefenseShields.EnableVanillaAmmoDetector = enabled;
+        }
+
         private static Vector3D? TAPI_RayAttackShield(IMyTerminalBlock block, RayD ray, long attackerId, float damage, bool energy, bool drawParticle)
         {
-            var logic = block?.GameLogic?.GetAs<DefenseShields>()?.ShieldComp?.DefenseShields;
+            var logic = block?.GameLogic?.GetAs<DefenseShieldsBlock>()?.shieldLogic?.ShieldComp?.DefenseShields;
             if (logic == null) return null;
 
             var intersectDist = CustomCollision.IntersectEllipsoid(ref logic.DetectMatrixOutsideInv, logic.DetectMatrixOutside, ref ray);
@@ -165,15 +182,15 @@ namespace DefenseShields
             var ellipsoid = intersectDist ?? 0;
             var pos = ray.Position + (ray.Direction * ellipsoid);
 
-            var result = TAPI_DamageShield(logic, pos, energy, damage, drawParticle);
-            UpdateLastAttackers(logic, attackerId, result);
+            var result = ApiLogics.DamageShield(logic, pos, energy, damage, drawParticle);
+            ApiLogics.UpdateLastAttackers(logic, attackerId, result);
 
             return pos;
         }
 
         private static Vector3D? TAPI_LineAttackShield(IMyTerminalBlock block, LineD line, long attackerId, float damage, bool energy, bool drawParticle)
         {
-            var logic = block?.GameLogic?.GetAs<DefenseShields>()?.ShieldComp?.DefenseShields;
+            var logic = block?.GameLogic?.GetAs<DefenseShieldsBlock>()?.shieldLogic?.ShieldComp?.DefenseShields;
             if (logic == null) return null;
 
             var ray = new RayD(line.From, line.Direction);
@@ -185,84 +202,40 @@ namespace DefenseShields
 
             var pos = ray.Position + (ray.Direction * ellipsoid);
 
-            var result = TAPI_DamageShield(logic, pos, energy, damage, drawParticle);
-            UpdateLastAttackers(logic, attackerId, result);
+            var result = ApiLogics.DamageShield(logic, pos, energy, damage, drawParticle);
+            ApiLogics.UpdateLastAttackers(logic, attackerId, result);
 
             return pos;
         }
 
         private static bool TAPI_PointAttackShield(IMyTerminalBlock block, Vector3D pos, long attackerId, float damage, bool energy, bool drawParticle, bool posMustBeInside = false)
         {
-            var logic = block?.GameLogic?.GetAs<DefenseShields>()?.ShieldComp?.DefenseShields;
+            var logic = block?.GameLogic?.GetAs<DefenseShieldsBlock>()?.shieldLogic?.ShieldComp?.DefenseShields;
             if (logic == null) return false;
             if (posMustBeInside)
                 if (!CustomCollision.PointInShield(pos, logic.DetectMatrixOutsideInv)) return false;
 
-            var result = TAPI_DamageShield(logic, pos, energy, damage, drawParticle);
-            UpdateLastAttackers(logic, attackerId, result);
+            var result = ApiLogics.DamageShield(logic, pos, energy, damage, drawParticle);
+            ApiLogics.UpdateLastAttackers(logic, attackerId, result);
 
             return true;
         }
 
         private static float? TAPI_PointAttackShieldExt(IMyTerminalBlock block, Vector3D pos, long attackerId, float damage, bool energy, bool drawParticle, bool posMustBeInside = false)
         {
-            var logic = block?.GameLogic?.GetAs<DefenseShields>()?.ShieldComp?.DefenseShields;
+            var logic = block?.GameLogic?.GetAs<DefenseShieldsBlock>()?.shieldLogic?.ShieldComp?.DefenseShields;
             if (logic == null) return null;
             if (posMustBeInside)
                 if (!CustomCollision.PointInShield(pos, logic.DetectMatrixOutsideInv)) return null;
 
-            var result = TAPI_DamageShield(logic, pos, energy, damage, drawParticle);
-            UpdateLastAttackers(logic, attackerId, result);
+            var result = ApiLogics.DamageShield(logic, pos, energy, damage, drawParticle);
+            ApiLogics.UpdateLastAttackers(logic, attackerId, result);
             return result;
-        }
-
-        private static float TAPI_DamageShield(DefenseShields logic, Vector3D pos, bool energy, float damage, bool drawParticle)
-        {
-            if (energy)
-                damage *= logic.DsState.State.ModulateKinetic;
-            else
-                damage *= logic.DsState.State.ModulateEnergy;
-
-            logic.ChargeMgr.DoDamage(damage, damage, energy, pos, drawParticle, true);
-            return damage;
-        }
-
-        private static void UpdateLastAttackers(DefenseShields ds, long attackerId, float damage)
-        {
-            var index = ds.LastIndex;
-            var newAttacker = ds.LastAttackerId != attackerId && !ds.AttackerLookupCache.TryGetValue(attackerId, out index);
-
-            if (!newAttacker) {
-                ds.AttackerDamage[index] += damage;
-                ds.AttackerTimes[index] = Session.Instance.Tick;
-            }
-            else {
-
-                ds.LastAttackerId = attackerId;
-
-                if (++ds.LastIndex < 10) {
-                    ds.AttackerLookupCache[ds.LastAttackerId] = ds.LastIndex;
-                    ds.AttackerDamage[ds.LastIndex] = damage;
-                    ds.AttackerTimes[ds.LastIndex] = Session.Instance.Tick;
-
-                }
-                else {
-                    ds.LastIndex = 0;
-                    ds.AttackerLookupCache[ds.LastAttackerId] = ds.LastIndex;
-                    ds.AttackerDamage[ds.LastIndex] = damage;
-                    ds.AttackerTimes[ds.LastIndex] = Session.Instance.Tick;
-                }
-
-                if (ds.AttackerLast.Count >= 10)
-                    ds.AttackerLookupCache.Remove(ds.AttackerLast.Dequeue());
-
-                ds.AttackerLast.Enqueue(attackerId);
-            }
         }
 
         private static bool TAPI_IsFortified(IMyTerminalBlock block)
         {
-            var logic = block?.GameLogic?.GetAs<DefenseShields>()?.ShieldComp?.DefenseShields;
+            var logic = block?.GameLogic?.GetAs<DefenseShieldsBlock>()?.shieldLogic?.ShieldComp?.DefenseShields;
             if (logic == null) return false;
 
             var fortify = logic.DsSet.Settings.FortifyShield && logic.DsState.State.Enhancer;
@@ -272,32 +245,22 @@ namespace DefenseShields
 
         private static MyTuple<bool, Vector3I> TAPI_GetFacesFast(MyEntity entity)
         {
-            ShieldGridComponent c;
-            if (entity != null  && Session.Instance.IdToBus.TryGetValue(entity.EntityId, out c) && c?.DefenseShields != null && c.DefenseShields.DsSet.Settings.SideShunting)
-            {
-                return new MyTuple<bool, Vector3I>(true, c.DefenseShields.ShieldRedirectState);
-            }
-            return new MyTuple<bool, Vector3I>();
+            return ApiLogics.GetFacesFast(entity);
         }
 
         private static MyTuple<bool, int, int, float, float> TAPI_GetFaceInfo(IMyTerminalBlock block, Vector3D pos, bool posMustBeInside = false)
         {
-            var logic = block?.GameLogic?.GetAs<DefenseShields>()?.ShieldComp?.DefenseShields;
+            var logic = block?.GameLogic?.GetAs<DefenseShieldsBlock>()?.shieldLogic?.ShieldComp?.DefenseShields;
             if (logic == null)
                 return new MyTuple<bool, int, int, float, float>();
 
-
-            if (posMustBeInside && !CustomCollision.PointInShield(pos, logic.DetectMatrixOutsideInv))
-                return new MyTuple<bool, int, int, float, float>();
-
-            var result = TAPI_GetFaceInfoAndPenChance(block, pos, posMustBeInside);
-            return new MyTuple<bool, int, int, float, float>(result.Item1, result.Item2, result.Item3, result.Item4, result.Item5);
+            return ApiLogics.GetFaceInfo(logic, pos, posMustBeInside);
         }
 
 
         private static MyTuple<bool, int, int, float, float, float> TAPI_GetFaceInfoAndPenChance(IMyTerminalBlock block, Vector3D pos, bool posMustBeInside = false)
         {
-            var logic = block?.GameLogic?.GetAs<DefenseShields>()?.ShieldComp?.DefenseShields;
+            var logic = block?.GameLogic?.GetAs<DefenseShieldsBlock>()?.shieldLogic?.ShieldComp?.DefenseShields;
 
             if (Session.Instance.Api.ModApiMethods["GetFaceInfoAndPenChance"] != Session.Instance.Api.TamperSafeModDict["GetFaceInfoAndPenChance"])
             {
@@ -311,105 +274,12 @@ namespace DefenseShields
             if (logic == null)
                 return new MyTuple<bool, int, int, float, float, float>();
 
-            if (posMustBeInside && !CustomCollision.PointInShield(pos, logic.DetectMatrixOutsideInv))
-                return new MyTuple<bool, int, int, float, float, float>();
-
-            var sides = logic.DsState.State.ShieldSides;
-            var penChance = 0f;
-            var penStart = logic.DsSet.Settings.AutoManage ? 40f : 20f;
-            var penStartThreshold = 100f - penStart;
-
-            bool sideOffline = false;
-            double minDistance = double.MaxValue;
-            int shuntedFaceHit = -1;
-            for (int i = 0; i < 6; i++)
-            {
-                var faceDirection = logic.DetectMatrixOutside.Forward;
-                switch (i)
-                {
-                    case 1:
-                        faceDirection = -logic.DetectMatrixOutside.Forward;
-                        break;
-                    case 2:
-                        faceDirection = logic.DetectMatrixOutside.Left;
-                        break;
-                    case 3:
-                        faceDirection = -logic.DetectMatrixOutside.Left;
-                        break;
-                    case 4:
-                        faceDirection = logic.DetectMatrixOutside.Up;
-                        break;
-                    case 5:
-                        faceDirection = -logic.DetectMatrixOutside.Up;
-                        break;
-                }
-
-                var faceCenter = logic.WorldEllipsoidCenter + faceDirection;
-                var facePlane = new PlaneD(faceCenter, Vector3D.Normalize(faceDirection));
-                var distanceToFace = Math.Abs(facePlane.DistanceToPoint(pos));
-                //DsDebugDraw.DrawLine(faceCenter + faceDirection, faceCenter - faceDirection, Vector4.One, 5f);
-                //Log.Line($"{distanceToFace} - {Vector3D.Distance(faceCenter, logic.WorldEllipsoidCenter)}- {logic.RealSideStates[(Session.ShieldSides)i].Side.ToString()}[{(Session.ShieldSides)i}]");
-                if (distanceToFace < minDistance)
-                {
-                    minDistance = distanceToFace;
-                    var realFace = logic.RealSideStates[(Session.ShieldSides)i];
-                    var faceId = (int) realFace.Side;
-                    sideOffline = !sides[faceId].Online;
-                    shuntedFaceHit = realFace.Redirected ? faceId : -1;
-                }
-            }
-
-
-            //var shuntName = shuntedFaceHit >= 0 ? ((Session.ShieldSides) shuntedFaceHit).ToString() : "None";
-
-            //MyAPIGateway.Utilities.ShowNotification($"dmg: {shuntName} - {realFace.Side.ToString()} - {sides[(int)realFace.Side].Charge}", 1000);
-
-            //if (((IMyCubeGrid)logic.MyGrid).ControlSystem.IsControlled)
-            //    Log.Line($"Api:{faceName}");
-
-            if (sideOffline)
-                return new MyTuple<bool, int, int, float, float, float>(false, 0, 0, 1f, 0, 1f);
-
-            var hitShuntedSide = shuntedFaceHit != -1;
-            var shuntedFaces = Math.Abs(logic.ShieldRedirectState.X) + Math.Abs(logic.ShieldRedirectState.Y) + Math.Abs(logic.ShieldRedirectState.Z);
-            var shuntMod = !hitShuntedSide ? 1 - (shuntedFaces * Session.ShieldShuntBonus) : logic.DsSet.Settings.AutoManage ? 1 - Session.ShieldShuntBonus : 1f;
-            var preventBypassMod = MathHelper.Clamp(shuntedFaces * Session.ShieldBypassBonus, 0f, 1f);
-
-            var reinforcedPercent = hitShuntedSide ? logic.DsState.State.ShieldPercent + (shuntedFaces * 8) : logic.DsState.State.ShieldPercent;
-            var heatedEnforcedPercent = reinforcedPercent / (1 + (logic.DsState.State.Heat * 0.005));
-
-            if (heatedEnforcedPercent < penStartThreshold)
-            {
-                double x = MathHelperD.Clamp(heatedEnforcedPercent + penStart, 0, 100);
-                double a = 0.0001;
-                double b = -0.02;
-                double c = 1.0;
-
-                penChance = (float) ((a * Math.Pow(x, 2)) + (b * x) + c);
-            }
-
-            if (logic.DsSet.Settings.SideShunting)
-            {
-                return new MyTuple<bool, int, int, float, float, float>(hitShuntedSide, shuntedFaceHit, shuntedFaces, shuntMod, preventBypassMod, penChance);
-            }
-
-            var penScaler = logic.DsState.State.ShieldPercent / (1 + (logic.DsState.State.Heat * 0.005f));
-            if (penScaler < penStartThreshold)
-            {
-                double x = MathHelperD.Clamp(penScaler + penStart, 0, 100);
-                double a = 0.0001;
-                double b = -0.02;
-                double c = 1.0;
-
-                penChance = (float)((a * Math.Pow(x, 2)) + (b * x) + c);
-            }
-
-            return new MyTuple<bool, int, int, float, float, float>(false, 0, 0, logic.DsSet.Settings.AutoManage ? 1 - Session.ShieldShuntBonus : 1f, 0, penChance);
+            return ApiLogics.GetFaceInfoAndPenChance(logic, pos, posMustBeInside);
         }
 
         private static float? TAPI_PointAttackShieldCon(IMyTerminalBlock block, Vector3D pos, long attackerId, float damage, float secondaryDamage, bool energy, bool drawParticle, bool posMustBeInside = false) //inlined for performance
         {
-            var logic = block?.GameLogic?.GetAs<DefenseShields>()?.ShieldComp?.DefenseShields;
+            var logic = block?.GameLogic?.GetAs<DefenseShieldsBlock>()?.shieldLogic?.ShieldComp?.DefenseShields;
             if (logic == null || posMustBeInside && !CustomCollision.PointInShield(pos, logic.DetectMatrixOutsideInv))
                 return null;
 
@@ -418,18 +288,18 @@ namespace DefenseShields
             var shieldHp = logic.DsState.State.Charge * DefenseShields.ConvToHp;
 
             if (energy)
-                primaryDamage *= logic.DsState.State.ModulateKinetic;
+                primaryDamage *= logic.DsState.State.EnergyDamageMult;
             else
-                primaryDamage *= logic.DsState.State.ModulateEnergy;
+                primaryDamage *= logic.DsState.State.KineticDamageMult;
 
             var hpRemaining = Math.Max(-(primaryDamage - (shieldHp - pendingDamage)), -damage);
 
             if (hpRemaining > 0) {
                 damage += secondaryDamage;
                 if (energy)
-                    damage *= logic.DsState.State.ModulateKinetic;
+                    damage *= logic.DsState.State.EnergyDamageMult;
                 else
-                    damage *= logic.DsState.State.ModulateEnergy;
+                    damage *= logic.DsState.State.KineticDamageMult;
                 hpRemaining = 0;
             }
             else
@@ -471,7 +341,7 @@ namespace DefenseShields
 
         private static float? TAPI_PointAttackShieldHeat(IMyTerminalBlock block, Vector3D pos, long attackerId, float damage, float secondaryDamage, bool energy, bool drawParticle, bool posMustBeInside = false, float heatScaler = 1) //inlined for performance
         {
-            var logic = block?.GameLogic?.GetAs<DefenseShields>()?.ShieldComp?.DefenseShields;
+            var logic = block?.GameLogic?.GetAs<DefenseShieldsBlock>()?.shieldLogic?.ShieldComp?.DefenseShields;
             if (logic == null || posMustBeInside && !CustomCollision.PointInShield(pos, logic.DetectMatrixOutsideInv))
                 return null;
 
@@ -480,9 +350,9 @@ namespace DefenseShields
             var shieldHp = logic.DsState.State.Charge * DefenseShields.ConvToHp;
 
             if (energy)
-                primaryDamage *= logic.DsState.State.ModulateKinetic;
+                primaryDamage *= logic.DsState.State.EnergyDamageMult;
             else
-                primaryDamage *= logic.DsState.State.ModulateEnergy;
+                primaryDamage *= logic.DsState.State.KineticDamageMult;
 
             var hpRemaining = Math.Max(-(primaryDamage - (shieldHp - pendingDamage)), -damage);
 
@@ -490,9 +360,9 @@ namespace DefenseShields
             {
                 damage += secondaryDamage;
                 if (energy)
-                    damage *= logic.DsState.State.ModulateKinetic;
+                    damage *= logic.DsState.State.EnergyDamageMult;
                 else
-                    damage *= logic.DsState.State.ModulateEnergy;
+                    damage *= logic.DsState.State.KineticDamageMult;
 
                 hpRemaining = 0;
             }
@@ -539,7 +409,7 @@ namespace DefenseShields
 
         private static void TAPI_SetSkipLos(IMyTerminalBlock block)
         {
-            var logic = block?.GameLogic?.GetAs<DefenseShields>()?.ShieldComp?.DefenseShields;
+            var logic = block?.GameLogic?.GetAs<DefenseShieldsBlock>()?.shieldLogic?.ShieldComp?.DefenseShields;
             if (logic?.ShieldComp == null) return;
 
             logic.ShieldComp.SkipLos = true;
@@ -548,7 +418,7 @@ namespace DefenseShields
 
         private static void TAPI_SetShieldHeat(IMyTerminalBlock block, int value)
         {
-            var logic = block?.GameLogic?.GetAs<DefenseShields>()?.ShieldComp?.DefenseShields;
+            var logic = block?.GameLogic?.GetAs<DefenseShieldsBlock>()?.shieldLogic?.ShieldComp?.DefenseShields;
             if (logic == null || !Session.Instance.IsServer) return;
 
             logic.DsState.State.Heat = value;
@@ -556,7 +426,7 @@ namespace DefenseShields
 
         private static void TAPI_OverLoadShield(IMyTerminalBlock block)
         {
-            var logic = block?.GameLogic?.GetAs<DefenseShields>()?.ShieldComp?.DefenseShields;
+            var logic = block?.GameLogic?.GetAs<DefenseShieldsBlock>()?.shieldLogic?.ShieldComp?.DefenseShields;
             if (logic == null || !Session.Instance.IsServer) return;
 
             logic.ChargeMgr.SetCharge(0, DefenseShields.ShieldChargeMgr.ChargeMode.Overload);
@@ -565,7 +435,7 @@ namespace DefenseShields
 
         private static void TAPI_SetCharge(IMyTerminalBlock block, float value)
         {
-            var logic = block?.GameLogic?.GetAs<DefenseShields>()?.ShieldComp?.DefenseShields;
+            var logic = block?.GameLogic?.GetAs<DefenseShieldsBlock>()?.shieldLogic?.ShieldComp?.DefenseShields;
             if (logic == null || !Session.Instance.IsServer) return;
 
             logic.ChargeMgr.SetCharge(value, DefenseShields.ShieldChargeMgr.ChargeMode.Set);
@@ -574,7 +444,7 @@ namespace DefenseShields
         // ModApi and PB methods below.
         private static Vector3D? TAPI_RayIntersectShield(IMyTerminalBlock block, RayD ray)
         {
-            var logic = block?.GameLogic?.GetAs<DefenseShields>()?.ShieldComp?.DefenseShields;
+            var logic = block?.GameLogic?.GetAs<DefenseShieldsBlock>()?.shieldLogic?.ShieldComp?.DefenseShields;
             if (logic == null) return null;
 
             var intersectDist = CustomCollision.IntersectEllipsoid(ref logic.DetectMatrixOutsideInv, logic.DetectMatrixOutside, ref ray);
@@ -586,7 +456,7 @@ namespace DefenseShields
 
         private static Vector3D? TAPI_LineIntersectShield(IMyTerminalBlock block, LineD line)
         {
-            var logic = block?.GameLogic?.GetAs<DefenseShields>()?.ShieldComp?.DefenseShields;
+            var logic = block?.GameLogic?.GetAs<DefenseShieldsBlock>()?.shieldLogic?.ShieldComp?.DefenseShields;
             if (logic == null) return null;
             var ray = new RayD(line.From, line.Direction);
 
@@ -600,7 +470,7 @@ namespace DefenseShields
 
         private static bool TAPI_PointInShield(IMyTerminalBlock block, Vector3D pos)
         {
-            var logic = block?.GameLogic?.GetAs<DefenseShields>()?.ShieldComp?.DefenseShields;
+            var logic = block?.GameLogic?.GetAs<DefenseShieldsBlock>()?.shieldLogic?.ShieldComp?.DefenseShields;
             if (logic == null) return false;
 
             var pointInShield = CustomCollision.PointInShield(pos, logic.DetectMatrixOutsideInv);
@@ -609,7 +479,7 @@ namespace DefenseShields
 
         private static float TAPI_GetShieldPercent(IMyTerminalBlock block)
         {
-            var logic = block?.GameLogic?.GetAs<DefenseShields>()?.ShieldComp?.DefenseShields;
+            var logic = block?.GameLogic?.GetAs<DefenseShieldsBlock>()?.shieldLogic?.ShieldComp?.DefenseShields;
             if (logic == null) return -1;
 
             return logic.DsState.State.ShieldPercent;
@@ -617,7 +487,7 @@ namespace DefenseShields
 
         private static int TAPI_GetShieldHeatLevel(IMyTerminalBlock block)
         {
-            var logic = block?.GameLogic?.GetAs<DefenseShields>()?.ShieldComp?.DefenseShields;
+            var logic = block?.GameLogic?.GetAs<DefenseShieldsBlock>()?.shieldLogic?.ShieldComp?.DefenseShields;
             if (logic == null) return -1;
 
             return logic.DsState.State.Heat;
@@ -630,7 +500,7 @@ namespace DefenseShields
 
         private static float TAPI_GetChargeRate(IMyTerminalBlock block)
         {
-            var logic = block?.GameLogic?.GetAs<DefenseShields>()?.ShieldComp?.DefenseShields;
+            var logic = block?.GameLogic?.GetAs<DefenseShieldsBlock>()?.shieldLogic?.ShieldComp?.DefenseShields;
             if (logic == null) return -1;
 
             return logic.ShieldChargeRate * DefenseShields.ConvToDec;
@@ -638,7 +508,7 @@ namespace DefenseShields
 
         private static float TAPI_GetMaxCharge(IMyTerminalBlock block)
         {
-            var logic = block?.GameLogic?.GetAs<DefenseShields>()?.ShieldComp?.DefenseShields;
+            var logic = block?.GameLogic?.GetAs<DefenseShieldsBlock>()?.shieldLogic?.ShieldComp?.DefenseShields;
             if (logic == null) return -1;
 
             return logic.ShieldMaxCharge;
@@ -646,7 +516,7 @@ namespace DefenseShields
 
         private static float TAPI_GetCharge(IMyTerminalBlock block)
         {
-            var logic = block?.GameLogic?.GetAs<DefenseShields>()?.ShieldComp?.DefenseShields;
+            var logic = block?.GameLogic?.GetAs<DefenseShieldsBlock>()?.shieldLogic?.ShieldComp?.DefenseShields;
             if (logic == null) return -1;
 
             return logic.DsState.State.Charge;
@@ -654,7 +524,7 @@ namespace DefenseShields
 
         private static float TAPI_GetPowerUsed(IMyTerminalBlock block)
         {
-            var logic = block?.GameLogic?.GetAs<DefenseShields>()?.ShieldComp?.DefenseShields;
+            var logic = block?.GameLogic?.GetAs<DefenseShieldsBlock>()?.shieldLogic?.ShieldComp?.DefenseShields;
             if (logic == null) return -1;
 
             return logic.ShieldCurrentPower;
@@ -667,7 +537,7 @@ namespace DefenseShields
 
         private static float TAPI_GetMaxHpCap(IMyTerminalBlock block)
         {
-            var logic = block?.GameLogic?.GetAs<DefenseShields>()?.ShieldComp?.DefenseShields;
+            var logic = block?.GameLogic?.GetAs<DefenseShieldsBlock>()?.shieldLogic?.ShieldComp?.DefenseShields;
             if (logic == null) return -1;
 
             return logic.ShieldMaxCharge * DefenseShields.ConvToDec;
@@ -675,7 +545,7 @@ namespace DefenseShields
 
         private static bool TAPI_IsShieldUp(IMyTerminalBlock block)
         {
-            var logic = block?.GameLogic?.GetAs<DefenseShields>()?.ShieldComp?.DefenseShields;
+            var logic = block?.GameLogic?.GetAs<DefenseShieldsBlock>()?.shieldLogic?.ShieldComp?.DefenseShields;
             if (logic == null) return false;
 
             return logic.DsState.State.Online && !logic.DsState.State.Lowered;
@@ -683,7 +553,7 @@ namespace DefenseShields
 
         private static string TAPI_ShieldStatus(IMyTerminalBlock block)
         {
-            var logic = block?.GameLogic?.GetAs<DefenseShields>()?.ShieldComp?.DefenseShields;
+            var logic = block?.GameLogic?.GetAs<DefenseShieldsBlock>()?.shieldLogic?.ShieldComp?.DefenseShields;
             if (logic == null) return string.Empty;
 
             return logic.GetShieldStatus();
@@ -692,7 +562,7 @@ namespace DefenseShields
         private static bool TAPI_EntityBypass(IMyTerminalBlock block, IMyEntity entity, bool remove)
         {
             var ent = (MyEntity)entity;
-            var logic = block?.GameLogic?.GetAs<DefenseShields>()?.ShieldComp?.DefenseShields;
+            var logic = block?.GameLogic?.GetAs<DefenseShieldsBlock>()?.shieldLogic?.ShieldComp?.DefenseShields;
             if (logic == null || ent == null) return false;
 
             var success = remove ? logic.EntityBypass.Remove(ent) : logic.EntityBypass.Add(ent);
@@ -915,8 +785,8 @@ namespace DefenseShields
                 var state = s.DsState.State;
                 info.Item1 = state.Enhancer && c.Modulator?.ModSet != null && c.Modulator.ModSet.Settings.ReInforceEnabled;
                 info.Item2 = state.Enhancer && c.Modulator?.ModSet != null && c.Modulator.ModSet.Settings.EmpEnabled;
-                info.Item3 = state.ModulateKinetic;
-                info.Item4 = state.ModulateEnergy;
+                info.Item3 = state.EnergyDamageMult;
+                info.Item4 = state.KineticDamageMult;
             }
 
             return info;
@@ -1025,7 +895,7 @@ namespace DefenseShields
 
         private static bool TAPI_IsShieldBlock(IMyTerminalBlock block)
         {
-            var logic = block?.GameLogic?.GetAs<DefenseShields>();
+            var logic = block?.GameLogic?.GetAs<DefenseShieldsBlock>()?.shieldLogic;
             return logic != null;
         }
 
@@ -1056,7 +926,7 @@ namespace DefenseShields
 
         private static double TAPI_GetDistanceToShield(IMyTerminalBlock block, Vector3D pos)
         {
-            var logic = block?.GameLogic?.GetAs<DefenseShields>()?.ShieldComp?.DefenseShields;
+            var logic = block?.GameLogic?.GetAs<DefenseShieldsBlock>()?.shieldLogic?.ShieldComp?.DefenseShields;
             if (logic == null) return -1;
 
             var sInv = logic.DetectMatrixOutsideInv;
@@ -1066,7 +936,7 @@ namespace DefenseShields
 
         private static Vector3D? TAPI_GetClosestShieldPoint(IMyTerminalBlock block, Vector3D pos)
         {
-            var logic = block?.GameLogic?.GetAs<DefenseShields>()?.ShieldComp?.DefenseShields;
+            var logic = block?.GameLogic?.GetAs<DefenseShieldsBlock>()?.shieldLogic?.ShieldComp?.DefenseShields;
             if (logic == null) return null;
 
             Vector3D? closestShieldPoint = CustomCollision.ClosestEllipsoidPointToPos(ref logic.DetectMatrixOutsideInv, logic.DetectMatrixOutside, ref pos);

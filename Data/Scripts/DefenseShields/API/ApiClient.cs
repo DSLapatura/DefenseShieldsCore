@@ -10,7 +10,7 @@ using System.Collections.Immutable;
 
 namespace DefenseShields
 {
-    internal class ShieldApi
+    internal partial class ShieldApi
     {
         private bool _apiInit;
         private Func<IMyTerminalBlock, RayD, long, float, bool, bool, Vector3D?> _rayAttackShield; // negative damage values heal
@@ -57,6 +57,7 @@ namespace DefenseShields
         private Func<MyEntity, MyTuple<bool, Vector3I>> _getFacesFast;
         private Action<MyEntity, ICollection<MyTuple<long, float, uint>>> _getLastAttackers;
         private Func<IMyTerminalBlock, bool> _isFortified;
+        private Action<bool> _switchVanillaWeaponHandler;
 
         private Action<long> _addAtacker;
 
@@ -158,7 +159,7 @@ namespace DefenseShields
             _getFacesFast = (Func<MyEntity, MyTuple<bool, Vector3I>>)delegates["GetFacesFast"];
             _getLastAttackers = (Action<MyEntity, ICollection<MyTuple<long, float, uint>>>)delegates["GetLastAttackers"];
             _isFortified = (Func<IMyTerminalBlock, bool>)delegates["IsFortified"];
-
+            _switchVanillaWeaponHandler = (Action<bool>)delegates["SwitchVanillaWeaponHandler"];
         }
 
         public Vector3D? RayAttackShield(IMyTerminalBlock block, RayD ray, long attackerId, float damage, bool energy, bool drawParticle) =>
@@ -213,5 +214,11 @@ namespace DefenseShields
         public MyTuple<bool, Vector3I> GetFacesFast(MyEntity entity) => _getFacesFast?.Invoke(entity) ?? new MyTuple<bool, Vector3I>();
         public void GetLastAttackers(MyEntity entity, ICollection<MyTuple<long, float, uint>> collection) => _getLastAttackers?.Invoke(entity, collection);
         public bool IsFortified(IMyTerminalBlock block) => _isFortified?.Invoke(block) ?? false;
+
+        /// <summary>
+        /// Switch DefenseShield's own handler for Vanilla Projectiles and Missiles
+        /// </summary>
+        /// <param name="enabled">default is true, set to false to turn off DefenseShield's vanilla handler</param>
+        public void SwitchVanillaWeaponHandler(bool enabled) => _switchVanillaWeaponHandler?.Invoke(enabled);
     }
 }

@@ -20,8 +20,7 @@
     using IMyGasGenerator = Sandbox.ModAPI.IMyGasGenerator;
     using IMyTerminalBlock = Sandbox.ModAPI.IMyTerminalBlock;
 
-    [MyEntityComponentDescriptor(typeof(MyObjectBuilder_OxygenGenerator), false, "DSSupergen")]
-    public class O2Generators : MyGameLogicComponent
+    public class O2Generators
     {
         private const double MysteriousH2ToO2 = (double)783 / 3;
         private const double ForgottenMagicConst = 10.3316326531d;
@@ -73,29 +72,33 @@
         internal MyCubeGrid MyGrid { get; set; }
         internal MyCubeBlock MyCube { get; set; }
 
-        public override void OnAddedToContainer()
+        public O2GeneratorsBlock blockComp;
+        IMyEntity Entity => blockComp?.Entity;
+
+        public void OnAddedToContainer()
         {
-            if (!ContainerInited)
-            {
-                NeedsUpdate |= MyEntityUpdateEnum.BEFORE_NEXT_FRAME;
-                NeedsUpdate |= MyEntityUpdateEnum.EACH_10TH_FRAME;
-                O2Generator = (IMyGasGenerator)Entity;
-                ContainerInited = true;
-            }
-            if (Entity.InScene) OnAddedToScene();
+
         }
 
-        public override void Init(MyObjectBuilder_EntityBase objectBuilder)
+        public void Init(DS_Structure.ShieldO2GeneratorDefinition definition)
         {
             try
             {
-                base.Init(objectBuilder);
+                if (!ContainerInited)
+                {
+                    blockComp.NeedsUpdate |= MyEntityUpdateEnum.BEFORE_NEXT_FRAME;
+                    blockComp.NeedsUpdate |= MyEntityUpdateEnum.EACH_10TH_FRAME;
+                    O2Generator = (IMyGasGenerator)Entity;
+                    ContainerInited = true;
+                }
+                if (Entity.InScene) OnAddedToScene();
+
                 StorageSetup();
             }
             catch (Exception ex) { Log.Line($"Exception in EntityInit: {ex}"); }
         }
 
-        public override void OnAddedToScene()
+        public void OnAddedToScene()
         {
             try
             {
@@ -107,12 +110,11 @@
             catch (Exception ex) { Log.Line($"Exception in OnAddedToScene: {ex}"); }
         }
 
-        public override void UpdateOnceBeforeFrame()
+        public void UpdateOnceBeforeFrame()
         {
-            base.UpdateOnceBeforeFrame();
             try
             {
-                Session.Instance.O2Generators.Add(this);
+                //Session.Instance.O2Generators.Add(this);
                 Source = O2Generator.Components.Get<MyResourceSourceComponent>();
                 _isServer = Session.Instance.IsServer;
                 _isDedicated = Session.Instance.DedicatedServer;
@@ -123,7 +125,7 @@
             catch (Exception ex) { Log.Line($"Exception in UpdateOnceBeforeFrame: {ex}"); }
         }
 
-        public override void UpdateBeforeSimulation10()
+        public void UpdateBeforeSimulation10()
         {
             try
             {
@@ -157,7 +159,7 @@
             catch (Exception ex) { Log.Line($"Exception in UpdateBeforeSimulation: {ex}"); }
         }
 
-        public override bool IsSerialized()
+        public bool IsSerialized()
         {
             if (MyAPIGateway.Multiplayer.IsServer)
             {
@@ -170,7 +172,7 @@
             return false;
         }
 
-        public override void OnRemovedFromScene()
+        public void OnRemovedFromScene()
         {
             try
             {
@@ -178,7 +180,7 @@
                 {
                     return;
                 }
-                if (Session.Instance.O2Generators.Contains(this)) Session.Instance.O2Generators.Remove(this);
+                //if (Session.Instance.O2Generators.Contains(this)) Session.Instance.O2Generators.Remove(this);
                 if (ShieldComp?.ActiveO2Generator == this) ShieldComp.ActiveO2Generator = null;
                 RegisterEvents(false);
                 IsWorking = false;
@@ -187,28 +189,13 @@
             catch (Exception ex) { Log.Line($"Exception in OnRemovedFromScene: {ex}"); }
         }
 
-        public override void OnBeforeRemovedFromContainer()
+        public void Close()
         {
-            if (Entity.InScene) OnRemovedFromScene();
-        }
-
-        public override void Close()
-        {
-            base.Close();
             try
             {
-                if (Session.Instance.O2Generators.Contains(this)) Session.Instance.O2Generators.Remove(this);
+                //if (Session.Instance.O2Generators.Contains(this)) Session.Instance.O2Generators.Remove(this);
             }
             catch (Exception ex) { Log.Line($"Exception in Close: {ex}"); }
-        }
-
-        public override void MarkForClose()
-        {
-            try
-            {
-            }
-            catch (Exception ex) { Log.Line($"Exception in MarkForClose: {ex}"); }
-            base.MarkForClose();
         }
 
         internal static void RemoveControls()

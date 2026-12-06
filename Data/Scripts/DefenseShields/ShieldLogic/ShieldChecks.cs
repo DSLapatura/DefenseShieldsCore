@@ -403,8 +403,8 @@ namespace DefenseShields
             if (_overLoadLoop > -1)
             {
                 _overLoadLoop++;
-                if (_overLoadLoop == Session.Enforced.OverloadTime - 1) ShieldComp.CheckEmitters = true;
-                if (_overLoadLoop == Session.Enforced.OverloadTime)
+                if (_overLoadLoop == _overloadTimeFinal - 1) ShieldComp.CheckEmitters = true;
+                if (_overLoadLoop == _overloadTimeFinal)
                 {
                     if (!DsState.State.EmitterLos)
                     {

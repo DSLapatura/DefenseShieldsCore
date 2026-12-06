@@ -49,6 +49,7 @@ namespace DefenseShields.Support
                 Shield.ChargeMgr.HitType = DefenseShields.HitType.Energy;
                 Shield.ChargeMgr.ImpactSize = Damage;
                 Shield.ChargeMgr.WorldImpactPosition = CollisionAvg;
+                DSEnhancedVisuals.EnhancedVisuals.Hit(Shield, CollisionAvg, Damage, true);
             }
 
             Shield.ChargeMgr.DoDamage(Damage, Damage, false, Vector3D.Zero, false, true, 1, false);
@@ -87,6 +88,7 @@ namespace DefenseShields.Support
             {
                 Shield.ChargeMgr.WorldImpactPosition = Entity.PositionComp.WorldVolume.Center;
                 Shield.ChargeMgr.ImpactSize = 10;
+                DSEnhancedVisuals.EnhancedVisuals.Hit(Shield, Entity.PositionComp.WorldVolume.Center, 1, false);
                 floater.DoDamage(9999999, Session.Instance.MpIgnoreDamage, Session.Instance.MpActive, Shield.MyCube.EntityId, null);
             }
             Shield.ChargeMgr.DoDamage(1, 1, false, Vector3D.Zero, false, true, 1, false);
@@ -246,6 +248,7 @@ namespace DefenseShields.Support
             {
                 Shield.ChargeMgr.ImpactSize = 1;
                 Shield.ChargeMgr.WorldImpactPosition = CollisionData.CollisionAvg;
+                DSEnhancedVisuals.EnhancedVisuals.Hit(Shield, CollisionData.CollisionAvg, 1, false);
                 character?.DoDamage(51f, Session.Instance.MpIgnoreDamage, Session.Instance.MpActive, null, Shield.MyCube.EntityId);
             }
             Session.Instance.PlayerCollisionPool.Return(this);
@@ -346,6 +349,7 @@ namespace DefenseShields.Support
             {
                 Shield.ChargeMgr.ImpactSize = Damage;
                 Shield.ChargeMgr.WorldImpactPosition = CollisionAvg;
+                DSEnhancedVisuals.EnhancedVisuals.Hit(Shield, CollisionAvg, Damage, false);
             }
 
             Shield.ChargeMgr.DoDamage(Damage, Damage, false, Vector3D.Zero, false, true, 1, false);
@@ -390,6 +394,7 @@ namespace DefenseShields.Support
             {
                 Shield.ChargeMgr.WorldImpactPosition = CollisionAvg;
                 Shield.ChargeMgr.ImpactSize = 12000;
+                DSEnhancedVisuals.EnhancedVisuals.Hit(Shield, CollisionAvg, Damage, false);
             }
 
             Shield.ChargeMgr.DoDamage(Damage, Damage, false, Vector3D.Zero, false, true, 1, false);
@@ -446,7 +451,7 @@ namespace DefenseShields.Support
         public void Execute()
         {
             if (Meteor == null || Meteor.MarkedForClose) return;
-            var damage = 5000 * Shield.DsState.State.ModulateEnergy;
+            var damage = 5000 * Shield.DsState.State.KineticDamageMult;
             if (Session.Instance.MpActive)
             {
                 Shield.AddShieldHit(Meteor.EntityId, damage, Session.Instance.MPKinetic, null, false, Meteor.PositionComp.WorldVolume.Center);
@@ -456,6 +461,7 @@ namespace DefenseShields.Support
             {
                 Shield.ChargeMgr.WorldImpactPosition = Meteor.PositionComp.WorldVolume.Center;
                 Shield.ChargeMgr.ImpactSize = damage;
+                DSEnhancedVisuals.EnhancedVisuals.Hit(Shield, Meteor.PositionComp.WorldVolume.Center, damage, false);
                 Meteor.DoDamage(10000f, Session.Instance.MpIgnoreDamage, Session.Instance.MpActive, null, Shield.MyCube.EntityId);
             }
 

@@ -37,10 +37,10 @@ namespace DefenseShields
         private static readonly List<MyTerminalControlComboBoxItem> ReserveList = new List<MyTerminalControlComboBoxItem>()
         {
             new MyTerminalControlComboBoxItem() { Key = 0, Value = MyStringId.GetOrCompute("Disabled") },
-            new MyTerminalControlComboBoxItem() { Key = 1, Value = MyStringId.GetOrCompute("KiloWatt") },
-            new MyTerminalControlComboBoxItem() { Key = 2, Value = MyStringId.GetOrCompute("MegaWatt") },
-            new MyTerminalControlComboBoxItem() { Key = 3, Value = MyStringId.GetOrCompute("GigaWatt") },
-            new MyTerminalControlComboBoxItem() { Key = 4, Value = MyStringId.GetOrCompute("TeraWatt") },
+            new MyTerminalControlComboBoxItem() { Key = 1, Value = MyStringId.GetOrCompute("KW") },
+            new MyTerminalControlComboBoxItem() { Key = 2, Value = MyStringId.GetOrCompute("MW") },
+            new MyTerminalControlComboBoxItem() { Key = 3, Value = MyStringId.GetOrCompute("GW") },
+            new MyTerminalControlComboBoxItem() { Key = 4, Value = MyStringId.GetOrCompute("TW") },
         };
             
 
@@ -61,26 +61,26 @@ namespace DefenseShields
 
         internal static bool ShowOffSetSlider(IMyTerminalBlock block)
         {
-            var comp = block?.GameLogic?.GetAs<DefenseShields>();
+            var comp = block?.GameLogic?.GetAs<DefenseShieldsBlock>()?.shieldLogic;
             return comp != null;
         }
 
         internal static bool ShowSizeSlider(IMyTerminalBlock block)
         {
-            var comp = block?.GameLogic?.GetAs<DefenseShields>();
+            var comp = block?.GameLogic?.GetAs<DefenseShieldsBlock>()?.shieldLogic;
             var station = comp != null && comp.IsStatic && comp.ShieldMode == DefenseShields.ShieldType.Station;
             return station;
         }
 
         internal static float GetRate(IMyTerminalBlock block)
         {
-            var comp = block?.GameLogic?.GetAs<DefenseShields>();
+            var comp = block?.GameLogic?.GetAs<DefenseShieldsBlock>()?.shieldLogic;
             return comp?.DsSet.Settings.Rate ?? 0f;
         }
 
         internal static void SetRate(IMyTerminalBlock block, float newValue)
         {
-            var comp = block?.GameLogic?.GetAs<DefenseShields>();
+            var comp = block?.GameLogic?.GetAs<DefenseShieldsBlock>()?.shieldLogic;
             if (comp == null) return;
             comp.DsSet.Settings.Rate = newValue;
             comp.SettingsUpdated = true;
@@ -89,13 +89,13 @@ namespace DefenseShields
 
         internal static float GetFit(IMyTerminalBlock block)
         {
-            var comp = block?.GameLogic?.GetAs<DefenseShields>();
+            var comp = block?.GameLogic?.GetAs<DefenseShieldsBlock>()?.shieldLogic;
             return comp?.DsSet.Settings.Fit ?? 0f;
         }
 
         internal static void SetFit(IMyTerminalBlock block, float newValue)
         {
-            var comp = block?.GameLogic?.GetAs<DefenseShields>();
+            var comp = block?.GameLogic?.GetAs<DefenseShieldsBlock>()?.shieldLogic;
             if (comp == null) return;
             var checkValue = (int)Math.Round(newValue);
             if (checkValue != comp.DsSet.Settings.Fit)
@@ -109,13 +109,13 @@ namespace DefenseShields
 
         internal static bool GetSphereFit(IMyTerminalBlock block)
         {
-            var comp = block?.GameLogic?.GetAs<DefenseShields>();
+            var comp = block?.GameLogic?.GetAs<DefenseShieldsBlock>()?.shieldLogic;
             return comp?.DsSet.Settings.SphereFit ?? false;
         }
 
         internal static void SetSphereFit(IMyTerminalBlock block, bool newValue)
         {
-            var comp = block?.GameLogic?.GetAs<DefenseShields>();
+            var comp = block?.GameLogic?.GetAs<DefenseShieldsBlock>()?.shieldLogic;
             if (comp == null) return;
             comp.DsSet.Settings.SphereFit = newValue;
             comp.FitChanged = true;
@@ -125,13 +125,13 @@ namespace DefenseShields
 
         internal static long GetPowerScale(IMyTerminalBlock block)
         {
-            var comp = block?.GameLogic?.GetAs<DefenseShields>();
+            var comp = block?.GameLogic?.GetAs<DefenseShieldsBlock>()?.shieldLogic;
             return comp?.DsSet.Settings.PowerScale ?? 0;
         }
 
         internal static void SetPowerScale(IMyTerminalBlock block, long newValue)
         {
-            var comp = block?.GameLogic?.GetAs<DefenseShields>();
+            var comp = block?.GameLogic?.GetAs<DefenseShieldsBlock>()?.shieldLogic;
             if (comp == null) return;
             comp.DsSet.Settings.PowerScale = newValue;
             comp.SettingsUpdated = true;
@@ -140,13 +140,13 @@ namespace DefenseShields
 
         internal static bool GetFortify(IMyTerminalBlock block)
         {
-            var comp = block?.GameLogic?.GetAs<DefenseShields>();
+            var comp = block?.GameLogic?.GetAs<DefenseShieldsBlock>()?.shieldLogic;
             return comp?.DsSet.Settings.FortifyShield ?? false;
         }
 
         internal static void SetFortify(IMyTerminalBlock block, bool newValue)
         {
-            var comp = block?.GameLogic?.GetAs<DefenseShields>();
+            var comp = block?.GameLogic?.GetAs<DefenseShieldsBlock>()?.shieldLogic;
             if (comp == null) return;
             comp.DsSet.Settings.FortifyShield = newValue;
             comp.FitChanged = true;
@@ -156,13 +156,13 @@ namespace DefenseShields
 
         internal static float GetWidth(IMyTerminalBlock block)
         {
-            var comp = block?.GameLogic?.GetAs<DefenseShields>();
+            var comp = block?.GameLogic?.GetAs<DefenseShieldsBlock>()?.shieldLogic;
             return comp?.DsSet.Settings.Width ?? 0f;
         }
 
         internal static void SetWidth(IMyTerminalBlock block, float newValue)
         {
-            var comp = block?.GameLogic?.GetAs<DefenseShields>();
+            var comp = block?.GameLogic?.GetAs<DefenseShieldsBlock>()?.shieldLogic;
             if (comp == null) return;
             comp.DsSet.Settings.Width = newValue;
             comp.UpdateDimensions = true;
@@ -173,13 +173,13 @@ namespace DefenseShields
 
         internal static float GetHeight(IMyTerminalBlock block)
         {
-            var comp = block?.GameLogic?.GetAs<DefenseShields>();
+            var comp = block?.GameLogic?.GetAs<DefenseShieldsBlock>()?.shieldLogic;
             return comp?.DsSet.Settings.Height ?? 0f;
         }
 
         internal static void SetHeight(IMyTerminalBlock block, float newValue)
         {
-            var comp = block?.GameLogic?.GetAs<DefenseShields>();
+            var comp = block?.GameLogic?.GetAs<DefenseShieldsBlock>()?.shieldLogic;
             if (comp == null) return;
             comp.DsSet.Settings.Height = newValue;
             comp.UpdateDimensions = true;
@@ -190,13 +190,13 @@ namespace DefenseShields
 
         internal static float GetDepth(IMyTerminalBlock block)
         {
-            var comp = block?.GameLogic?.GetAs<DefenseShields>();
+            var comp = block?.GameLogic?.GetAs<DefenseShieldsBlock>()?.shieldLogic;
             return comp?.DsSet.Settings.Depth ?? 0f;
         }
 
         internal static void SetDepth(IMyTerminalBlock block, float newValue)
         {
-            var comp = block?.GameLogic?.GetAs<DefenseShields>();
+            var comp = block?.GameLogic?.GetAs<DefenseShieldsBlock>()?.shieldLogic;
             if (comp == null) return;
             comp.DsSet.Settings.Depth = newValue;
             comp.UpdateDimensions = true;
@@ -207,13 +207,13 @@ namespace DefenseShields
 
         internal static float GetOffsetWidth(IMyTerminalBlock block)
         {
-            var comp = block?.GameLogic?.GetAs<DefenseShields>();
+            var comp = block?.GameLogic?.GetAs<DefenseShieldsBlock>()?.shieldLogic;
             return comp?.DsSet.Settings.ShieldOffset.Y ?? 0;
         }
 
         internal static void SetOffsetWidth(IMyTerminalBlock block, float newValue)
         {
-            var comp = block?.GameLogic?.GetAs<DefenseShields>();
+            var comp = block?.GameLogic?.GetAs<DefenseShieldsBlock>()?.shieldLogic;
             if (comp == null) return;
 
             comp.DsSet.Settings.ShieldOffset.Y = (int)newValue;
@@ -226,13 +226,13 @@ namespace DefenseShields
 
         internal static float GetOffsetHeight(IMyTerminalBlock block)
         {
-            var comp = block?.GameLogic?.GetAs<DefenseShields>();
+            var comp = block?.GameLogic?.GetAs<DefenseShieldsBlock>()?.shieldLogic;
             return comp?.DsSet.Settings.ShieldOffset.X ?? 0;
         }
 
         internal static void SetOffsetHeight(IMyTerminalBlock block, float newValue)
         {
-            var comp = block?.GameLogic?.GetAs<DefenseShields>();
+            var comp = block?.GameLogic?.GetAs<DefenseShieldsBlock>()?.shieldLogic;
             if (comp == null) return;
 
             comp.DsSet.Settings.ShieldOffset.X = (int)newValue;
@@ -245,13 +245,13 @@ namespace DefenseShields
 
         internal static float GetOffsetDepth(IMyTerminalBlock block)
         {
-            var comp = block?.GameLogic?.GetAs<DefenseShields>();
+            var comp = block?.GameLogic?.GetAs<DefenseShieldsBlock>()?.shieldLogic;
             return comp?.DsSet.Settings.ShieldOffset.Z ?? 0;
         }
 
         internal static void SetOffsetDepth(IMyTerminalBlock block, float newValue)
         {
-            var comp = block?.GameLogic?.GetAs<DefenseShields>();
+            var comp = block?.GameLogic?.GetAs<DefenseShieldsBlock>()?.shieldLogic;
             if (comp == null) return;
 
             comp.DsSet.Settings.ShieldOffset.Z = (int)newValue;
@@ -264,13 +264,13 @@ namespace DefenseShields
 
         internal static bool GetBatteries(IMyTerminalBlock block)
         {
-            var comp = block?.GameLogic?.GetAs<DefenseShields>();
+            var comp = block?.GameLogic?.GetAs<DefenseShieldsBlock>()?.shieldLogic;
             return comp?.DsSet.Settings.UseBatteries ?? false;
         }
 
         internal static void SetBatteries(IMyTerminalBlock block, bool newValue)
         {
-            var comp = block?.GameLogic?.GetAs<DefenseShields>();
+            var comp = block?.GameLogic?.GetAs<DefenseShieldsBlock>()?.shieldLogic;
             if (comp == null) return;
             comp.DsSet.Settings.UseBatteries = newValue;
             comp.SettingsUpdated = true;
@@ -279,13 +279,13 @@ namespace DefenseShields
 
         internal static bool GetHideActive(IMyTerminalBlock block)
         {
-            var comp = block?.GameLogic?.GetAs<DefenseShields>();
+            var comp = block?.GameLogic?.GetAs<DefenseShieldsBlock>()?.shieldLogic;
             return comp?.DsSet.Settings.ActiveInvisible ?? false;
         }
 
         internal static void SetHideActive(IMyTerminalBlock block, bool newValue)
         {
-            var comp = block?.GameLogic?.GetAs<DefenseShields>();
+            var comp = block?.GameLogic?.GetAs<DefenseShieldsBlock>()?.shieldLogic;
             if (comp == null) return;
             comp.DsSet.Settings.ActiveInvisible = newValue;
             comp.SettingsUpdated = true;
@@ -294,13 +294,13 @@ namespace DefenseShields
 
         internal static bool GetRefreshAnimation(IMyTerminalBlock block)
         {
-            var comp = block?.GameLogic?.GetAs<DefenseShields>();
+            var comp = block?.GameLogic?.GetAs<DefenseShieldsBlock>()?.shieldLogic;
             return comp?.DsSet.Settings.RefreshAnimation ?? false;
         }
 
         internal static void SetRefreshAnimation(IMyTerminalBlock block, bool newValue)
         {
-            var comp = block?.GameLogic?.GetAs<DefenseShields>();
+            var comp = block?.GameLogic?.GetAs<DefenseShieldsBlock>()?.shieldLogic;
             if (comp == null) return;
             comp.DsSet.Settings.RefreshAnimation = newValue;
             comp.SettingsUpdated = true;
@@ -309,13 +309,13 @@ namespace DefenseShields
 
         internal static bool GetHitWaveAnimation(IMyTerminalBlock block)
         {
-            var comp = block?.GameLogic?.GetAs<DefenseShields>();
+            var comp = block?.GameLogic?.GetAs<DefenseShieldsBlock>()?.shieldLogic;
             return comp?.DsSet.Settings.HitWaveAnimation ?? false;
         }
 
         internal static void SetHitWaveAnimation(IMyTerminalBlock block, bool newValue)
         {
-            var comp = block?.GameLogic?.GetAs<DefenseShields>();
+            var comp = block?.GameLogic?.GetAs<DefenseShieldsBlock>()?.shieldLogic;
             if (comp == null) return;
             comp.DsSet.Settings.HitWaveAnimation = newValue;
             comp.SettingsUpdated = true;
@@ -324,13 +324,13 @@ namespace DefenseShields
 
         internal static bool GetNoWarningSounds(IMyTerminalBlock block)
         {
-            var comp = block?.GameLogic?.GetAs<DefenseShields>();
+            var comp = block?.GameLogic?.GetAs<DefenseShieldsBlock>()?.shieldLogic;
             return comp?.DsSet.Settings.NoWarningSounds ?? false;
         }
 
         internal static void SetDimShieldHits(IMyTerminalBlock block, bool newValue)
         {
-            var comp = block?.GameLogic?.GetAs<DefenseShields>();
+            var comp = block?.GameLogic?.GetAs<DefenseShieldsBlock>()?.shieldLogic;
             if (comp == null) return;
             comp.DsSet.Settings.DimShieldHits = newValue;
             comp.SettingsUpdated = true;
@@ -339,13 +339,13 @@ namespace DefenseShields
 
         internal static bool GetDimShieldHits(IMyTerminalBlock block)
         {
-            var comp = block?.GameLogic?.GetAs<DefenseShields>();
+            var comp = block?.GameLogic?.GetAs<DefenseShieldsBlock>()?.shieldLogic;
             return comp?.DsSet.Settings.DimShieldHits ?? false;
         }
 
         internal static void SetNoWarningSounds(IMyTerminalBlock block, bool newValue)
         {
-            var comp = block?.GameLogic?.GetAs<DefenseShields>();
+            var comp = block?.GameLogic?.GetAs<DefenseShieldsBlock>()?.shieldLogic;
             if (comp == null) return;
             comp.DsSet.Settings.NoWarningSounds = newValue;
             comp.SettingsUpdated = true;
@@ -354,13 +354,13 @@ namespace DefenseShields
 
         internal static bool GetSendToHud(IMyTerminalBlock block)
         {
-            var comp = block?.GameLogic?.GetAs<DefenseShields>();
+            var comp = block?.GameLogic?.GetAs<DefenseShieldsBlock>()?.shieldLogic;
             return comp?.DsSet.Settings.SendToHud ?? false;
         }
 
         internal static void SetSendToHud(IMyTerminalBlock block, bool newValue)
         {
-            var comp = block?.GameLogic?.GetAs<DefenseShields>();
+            var comp = block?.GameLogic?.GetAs<DefenseShieldsBlock>()?.shieldLogic;
             if (comp == null) return;
             comp.DsSet.Settings.SendToHud = newValue;
             comp.SettingsUpdated = true;
@@ -369,13 +369,13 @@ namespace DefenseShields
 
         internal static bool GetAutoManage(IMyTerminalBlock block)
         {
-            var comp = block?.GameLogic?.GetAs<DefenseShields>();
+            var comp = block?.GameLogic?.GetAs<DefenseShieldsBlock>()?.shieldLogic;
             return comp?.DsSet.Settings.AutoManage ?? false;
         }
 
         internal static void SetAutoManage(IMyTerminalBlock block, bool newValue)
         {
-            var comp = block?.GameLogic?.GetAs<DefenseShields>();
+            var comp = block?.GameLogic?.GetAs<DefenseShieldsBlock>()?.shieldLogic;
             if (comp == null) return;
             comp.DsSet.Settings.AutoManage = newValue;
             comp.SettingsUpdated = true;
@@ -384,7 +384,7 @@ namespace DefenseShields
 
         internal static bool AutoManageEnabled(IMyTerminalBlock block)
         {
-            var comp = block?.GameLogic?.GetAs<DefenseShields>();
+            var comp = block?.GameLogic?.GetAs<DefenseShieldsBlock>()?.shieldLogic;
             if (comp == null)
                 return false;
 
@@ -393,13 +393,13 @@ namespace DefenseShields
 
         internal static bool GetRaiseShield(IMyTerminalBlock block)
         {
-            var comp = block?.GameLogic?.GetAs<DefenseShields>();
+            var comp = block?.GameLogic?.GetAs<DefenseShieldsBlock>()?.shieldLogic;
             return comp?.DsSet.Settings.RaiseShield ?? false;
         }
 
         internal static void SetRaiseShield(IMyTerminalBlock block, bool newValue)
         {
-            var comp = block?.GameLogic?.GetAs<DefenseShields>();
+            var comp = block?.GameLogic?.GetAs<DefenseShieldsBlock>()?.shieldLogic;
             if (comp == null) return;
             comp.DsSet.Settings.RaiseShield = newValue;
             comp.SettingsUpdated = true;
@@ -408,13 +408,13 @@ namespace DefenseShields
 
         internal static long GetShell(IMyTerminalBlock block)
         {
-            var comp = block?.GameLogic?.GetAs<DefenseShields>();
+            var comp = block?.GameLogic?.GetAs<DefenseShieldsBlock>()?.shieldLogic;
             return comp?.DsSet.Settings.ShieldShell ?? 0;
         }
 
         internal static void SetShell(IMyTerminalBlock block, long newValue)
         {
-            var comp = block?.GameLogic?.GetAs<DefenseShields>();
+            var comp = block?.GameLogic?.GetAs<DefenseShieldsBlock>()?.shieldLogic;
             if (comp == null) return;
             comp.DsSet.Settings.ShieldShell = newValue;
             comp.SelectPassiveShell();
@@ -425,22 +425,49 @@ namespace DefenseShields
 
         internal static long GetVisible(IMyTerminalBlock block)
         {
-            var comp = block?.GameLogic?.GetAs<DefenseShields>();
+            var comp = block?.GameLogic?.GetAs<DefenseShieldsBlock>()?.shieldLogic;
             return comp?.DsSet.Settings.Visible ?? 0;
         }
 
         internal static void SetVisible(IMyTerminalBlock block, long newValue)
         {
-            var comp = block?.GameLogic?.GetAs<DefenseShields>();
+            var comp = block?.GameLogic?.GetAs<DefenseShieldsBlock>()?.shieldLogic;
             if (comp == null) return;
             comp.DsSet.Settings.Visible = newValue;
             comp.SettingsUpdated = true;
             comp.SettingsChangeRequest = true;
         }
 
+        internal static bool DisplayShellSelection(IMyTerminalBlock block)
+        {
+            DS_Structure.ShieldControllerDefinition def;
+            if (DefenseShieldInit.ShieldControllerDefinitions.TryGetValue(block.BlockDefinition.SubtypeId, out def))
+            {
+                return def.Visuals.ShieldPassiveModels.Length > 1;
+            }
+            return false;
+        }
+        internal static void ListShell(IMyTerminalBlock block, List<MyTerminalControlComboBoxItem> shellList)
+        {
+            DS_Structure.ShieldControllerDefinition def;
+            if (DefenseShieldInit.ShieldControllerDefinitions.TryGetValue(block.BlockDefinition.SubtypeId, out def))
+            {
+                if (def.Visuals.ShieldPassiveModels.Length > 0)
+                {
+                    for (int i = 0; i < def.Visuals.ShieldPassiveModels.Length; i++)
+                    {
+                        var shell = new MyTerminalControlComboBoxItem() { Key = i, Value = MyStringId.GetOrCompute(def.Visuals.ShieldPassiveModels[i].Name) };
+                        shellList.Add(shell);
+                    }
+                    return;
+                }
+            }
+            shellList.Add(new MyTerminalControlComboBoxItem() { Key = 0, Value = MyStringId.GetOrCompute("Default") });
+        }
+
         internal static void ListShell(List<MyTerminalControlComboBoxItem> shellList)
         {
-            foreach (var shell in ShellList) shellList.Add(shell);
+            shellList.Add(new MyTerminalControlComboBoxItem() { Key = 0, Value = MyStringId.GetOrCompute("Default") });
         }
 
         internal static void ListVisible(List<MyTerminalControlComboBoxItem> visibleList)
@@ -450,7 +477,7 @@ namespace DefenseShields
 
         private static bool ShowReSizeCheckBoxs(IMyTerminalBlock block)
         {
-            var comp = block?.GameLogic?.GetAs<DefenseShields>();
+            var comp = block?.GameLogic?.GetAs<DefenseShieldsBlock>()?.shieldLogic;
             var notStation = comp != null && !comp.Shield.CubeGrid.IsStatic;
             return notStation;
         }
@@ -463,13 +490,13 @@ namespace DefenseShields
 
         internal static float GetPowerWatts(IMyTerminalBlock block)
         {
-            var comp = block?.GameLogic?.GetAs<DefenseShields>();
+            var comp = block?.GameLogic?.GetAs<DefenseShieldsBlock>()?.shieldLogic;
             return comp?.DsSet.Settings.PowerWatts ?? 0;
         }
 
         internal static void SetPowerWatts(IMyTerminalBlock block, float newValue)
         {
-            var comp = block?.GameLogic?.GetAs<DefenseShields>();
+            var comp = block?.GameLogic?.GetAs<DefenseShieldsBlock>()?.shieldLogic;
             if (comp == null) return;
             comp.DsSet.Settings.PowerWatts = newValue;
             comp.SettingsUpdated = true;
@@ -478,7 +505,7 @@ namespace DefenseShields
 
         internal static bool EnablePowerWatts(IMyTerminalBlock block)
         {
-            var comp = block?.GameLogic?.GetAs<DefenseShields>();
+            var comp = block?.GameLogic?.GetAs<DefenseShieldsBlock>()?.shieldLogic;
             if (comp == null) return false;
             return comp.DsSet.Settings.PowerScale != 0;
         }
@@ -486,13 +513,13 @@ namespace DefenseShields
 
         internal static bool GeTopShield(IMyTerminalBlock block)
         {
-            var comp = block?.GameLogic?.GetAs<DefenseShields>();
+            var comp = block?.GameLogic?.GetAs<DefenseShieldsBlock>()?.shieldLogic;
             return comp != null && SideEnabled(Session.ShieldSides.Up, comp.DsSet.Settings.ShieldRedirects.Y);
         }
 
         internal static void SetTopShield(IMyTerminalBlock block, bool redirect)
         {
-            var comp = block?.GameLogic?.GetAs<DefenseShields>();
+            var comp = block?.GameLogic?.GetAs<DefenseShieldsBlock>()?.shieldLogic;
             if (comp == null) return;
             if (Math.Abs(comp.DsSet.Settings.ShieldRedirects.X) + Math.Abs(comp.DsSet.Settings.ShieldRedirects.Y) + Math.Abs(comp.DsSet.Settings.ShieldRedirects.Z) >= 5 && redirect)
                 return;
@@ -508,14 +535,14 @@ namespace DefenseShields
 
         internal static bool GetBottomShield(IMyTerminalBlock block)
         {
-            var comp = block?.GameLogic?.GetAs<DefenseShields>();
+            var comp = block?.GameLogic?.GetAs<DefenseShieldsBlock>()?.shieldLogic;
             return comp != null && SideEnabled(Session.ShieldSides.Down, comp.DsSet.Settings.ShieldRedirects.Y);
 
         }
 
         internal static void SetBottomShield(IMyTerminalBlock block, bool redirect)
         {
-            var comp = block?.GameLogic?.GetAs<DefenseShields>();
+            var comp = block?.GameLogic?.GetAs<DefenseShieldsBlock>()?.shieldLogic;
             if (comp == null) return;
             if (Math.Abs(comp.DsSet.Settings.ShieldRedirects.X) + Math.Abs(comp.DsSet.Settings.ShieldRedirects.Y) + Math.Abs(comp.DsSet.Settings.ShieldRedirects.Z) >= 5 && redirect)
                 return;
@@ -532,13 +559,13 @@ namespace DefenseShields
 
         internal static bool GetRightShield(IMyTerminalBlock block)
         {
-            var comp = block?.GameLogic?.GetAs<DefenseShields>();
+            var comp = block?.GameLogic?.GetAs<DefenseShieldsBlock>()?.shieldLogic;
             return comp != null && SideEnabled(Session.ShieldSides.Right, comp.DsSet.Settings.ShieldRedirects.X);
         }
 
         internal static void SetRightShield(IMyTerminalBlock block, bool redirect)
         {
-            var comp = block?.GameLogic?.GetAs<DefenseShields>();
+            var comp = block?.GameLogic?.GetAs<DefenseShieldsBlock>()?.shieldLogic;
             if (comp == null) return;
             if (Math.Abs(comp.DsSet.Settings.ShieldRedirects.X) + Math.Abs(comp.DsSet.Settings.ShieldRedirects.Y) + Math.Abs(comp.DsSet.Settings.ShieldRedirects.Z) >= 5 && redirect)
                 return;
@@ -554,13 +581,13 @@ namespace DefenseShields
 
         internal static bool GetLeftShield(IMyTerminalBlock block)
         {
-            var comp = block?.GameLogic?.GetAs<DefenseShields>();
+            var comp = block?.GameLogic?.GetAs<DefenseShieldsBlock>()?.shieldLogic;
             return comp != null && SideEnabled(Session.ShieldSides.Left, comp.DsSet.Settings.ShieldRedirects.X);
         }
 
         internal static void SetLeftShield(IMyTerminalBlock block, bool redirect)
         {
-            var comp = block?.GameLogic?.GetAs<DefenseShields>();
+            var comp = block?.GameLogic?.GetAs<DefenseShieldsBlock>()?.shieldLogic;
             if (comp == null) return;
             if (Math.Abs(comp.DsSet.Settings.ShieldRedirects.X) + Math.Abs(comp.DsSet.Settings.ShieldRedirects.Y) + Math.Abs(comp.DsSet.Settings.ShieldRedirects.Z) >= 5 && redirect)
                 return;
@@ -577,13 +604,13 @@ namespace DefenseShields
 
         internal static bool GetFrontShield(IMyTerminalBlock block)
         {
-            var comp = block?.GameLogic?.GetAs<DefenseShields>();
+            var comp = block?.GameLogic?.GetAs<DefenseShieldsBlock>()?.shieldLogic;
             return comp != null && SideEnabled(Session.ShieldSides.Forward, comp.DsSet.Settings.ShieldRedirects.Z);
         }
 
         internal static void SetFrontShield(IMyTerminalBlock block, bool redirect)
         {
-            var comp = block?.GameLogic?.GetAs<DefenseShields>();
+            var comp = block?.GameLogic?.GetAs<DefenseShieldsBlock>()?.shieldLogic;
             if (comp == null) return;
             if (Math.Abs(comp.DsSet.Settings.ShieldRedirects.X) + Math.Abs(comp.DsSet.Settings.ShieldRedirects.Y) + Math.Abs(comp.DsSet.Settings.ShieldRedirects.Z) >= 5 && redirect)
                 return;
@@ -599,19 +626,19 @@ namespace DefenseShields
 
         internal static bool GetBackShield(IMyTerminalBlock block)
         {
-            var comp = block?.GameLogic?.GetAs<DefenseShields>();
+            var comp = block?.GameLogic?.GetAs<DefenseShieldsBlock>()?.shieldLogic;
             return comp != null && SideEnabled(Session.ShieldSides.Backward, comp.DsSet.Settings.ShieldRedirects.Z);
         }
 
         internal static bool HeatSinkVis(IMyTerminalBlock block)
         {
-            var comp = block?.GameLogic?.GetAs<DefenseShields>();
+            var comp = block?.GameLogic?.GetAs<DefenseShieldsBlock>()?.shieldLogic;
             return comp != null;
         }
 
         internal static bool HeatSinkEnable(IMyTerminalBlock block)
         {
-            var comp = block?.GameLogic?.GetAs<DefenseShields>();
+            var comp = block?.GameLogic?.GetAs<DefenseShieldsBlock>()?.shieldLogic;
             if (comp == null) return false;
             var state = comp.HeatSinkCount >= comp.DsSet.Settings.SinkHeatCount && !comp.DsSet.Settings.AutoManage;
             return state;
@@ -619,7 +646,7 @@ namespace DefenseShields
 
         internal static void HeatSinkAction(IMyTerminalBlock block)
         {
-            var comp = block?.GameLogic?.GetAs<DefenseShields>();
+            var comp = block?.GameLogic?.GetAs<DefenseShieldsBlock>()?.shieldLogic;
             if (comp != null && comp.HeatSinkCount >= comp.DsSet.Settings.SinkHeatCount && comp.DsState.State.Heat > 0)
             {
                 if (!comp.DsSet.Settings.AutoManage && !Session.Instance.DedicatedServer && comp.DsState.State.MaxHpReductionScaler < 0.94)
@@ -633,7 +660,7 @@ namespace DefenseShields
 
         internal static void SetBackShield(IMyTerminalBlock block, bool redirect)
         {
-            var comp = block?.GameLogic?.GetAs<DefenseShields>();
+            var comp = block?.GameLogic?.GetAs<DefenseShieldsBlock>()?.shieldLogic;
             if (comp == null) return;
             if (Math.Abs(comp.DsSet.Settings.ShieldRedirects.X) + Math.Abs(comp.DsSet.Settings.ShieldRedirects.Y) + Math.Abs(comp.DsSet.Settings.ShieldRedirects.Z) >= 5 && redirect)
                 return;
@@ -704,7 +731,7 @@ namespace DefenseShields
 
         internal static bool RedirectEnabled(IMyTerminalBlock block)
         {
-            var comp = block?.GameLogic?.GetAs<DefenseShields>();
+            var comp = block?.GameLogic?.GetAs<DefenseShieldsBlock>()?.shieldLogic;
             if (comp == null)
                 return false;
 
@@ -714,13 +741,13 @@ namespace DefenseShields
 
         internal static bool GetSideShunting(IMyTerminalBlock block)
         {
-            var comp = block?.GameLogic?.GetAs<DefenseShields>();
+            var comp = block?.GameLogic?.GetAs<DefenseShieldsBlock>()?.shieldLogic;
             return comp?.DsSet.Settings.SideShunting ?? false;
         }
 
         internal static void SetSideShunting(IMyTerminalBlock block, bool newValue)
         {
-            var comp = block?.GameLogic?.GetAs<DefenseShields>();
+            var comp = block?.GameLogic?.GetAs<DefenseShieldsBlock>()?.shieldLogic;
             if (comp == null || Session.Instance.DedicatedServer) return;
             if (comp.DsSet.Settings.SideShunting != newValue)
             {
@@ -734,19 +761,19 @@ namespace DefenseShields
 
         internal static bool SetSideShuntingVis(IMyTerminalBlock block)
         {
-            var comp = block?.GameLogic?.GetAs<DefenseShields>();
+            var comp = block?.GameLogic?.GetAs<DefenseShieldsBlock>()?.shieldLogic;
             return comp != null && !comp.DsSet.Settings.AutoManage;
         }
 
         internal static bool GetShowShunting(IMyTerminalBlock block)
         {
-            var comp = block?.GameLogic?.GetAs<DefenseShields>();
+            var comp = block?.GameLogic?.GetAs<DefenseShieldsBlock>()?.shieldLogic;
             return comp != null && comp.DsSet.Settings.ShowRedirect;
         }
 
         internal static void SetShowShunting(IMyTerminalBlock block, bool newValue)
         {
-            var comp = block?.GameLogic?.GetAs<DefenseShields>();
+            var comp = block?.GameLogic?.GetAs<DefenseShieldsBlock>()?.shieldLogic;
             if (comp == null) return;
 
             comp.DsSet.Settings.ShowRedirect = newValue;

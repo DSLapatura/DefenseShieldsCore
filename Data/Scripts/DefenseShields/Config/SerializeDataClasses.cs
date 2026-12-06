@@ -75,7 +75,7 @@
             if (!isServer)
             {
                 if (Entity?.GameLogic == null) return false;
-                var logic = Entity.GameLogic.GetAs<DefenseShields>();
+                var logic = Entity.GameLogic.GetAs<DefenseShieldsBlock>()?.shieldLogic;
                 logic?.UpdateState(State);
                 return false;
             }
@@ -100,7 +100,7 @@
         public override bool Received(bool isServer)
         {
             if (Entity?.GameLogic == null) return false;
-            var logic = Entity.GameLogic.GetAs<DefenseShields>();
+            var logic = Entity.GameLogic.GetAs<DefenseShieldsBlock>()?.shieldLogic;
             logic?.UpdateSettings(Settings);
             return isServer;
         }
@@ -275,8 +275,9 @@
             if (!isServer)
             {
                 if (Entity?.GameLogic == null) return false;
-                var logic = Entity.GameLogic.GetAs<Enhancers>();
-                logic?.UpdateState(State);
+
+                var logic = Entity.GameLogic.GetAs<ShieldSupportBlock>()?.Capabilities.Find(x => x is ShieldEnhancementCapability);
+                (logic as ShieldEnhancementCapability)?.UpdateState(State);
                 return false;
             }
             return true;
@@ -300,8 +301,8 @@
         public override bool Received(bool isServer)
         {
             if (Entity?.GameLogic == null) return false;
-            var logic = Entity.GameLogic.GetAs<Enhancers>();
-            //logic?.UpdateSettings(Settings);
+            var logic = Entity.GameLogic.GetAs<ShieldSupportBlock>()?.Capabilities.Find(x => x is ShieldEnhancementCapability);
+            //(logic as ShieldEnhancementCapability)?.UpdateSettings(Settings);
             return isServer;
         }
     }
@@ -325,8 +326,8 @@
             if (!isServer)
             {
                 if (Entity?.GameLogic == null) return false;
-                var logic = Entity.GameLogic.GetAs<Emitters>();
-                logic?.UpdateState(State);
+                var logic = Entity.GameLogic.GetAs<ShieldSupportBlock>()?.Capabilities.Find(x => x is ShieldProjectionCapability);
+                (logic as ShieldProjectionCapability)?.UpdateState(State);
                 return false;
             }
             return true;
@@ -351,7 +352,7 @@
         public override bool Received(bool isServer)
         {
             if (isServer || Entity?.GameLogic == null) return false;
-            var shield = Entity.GameLogic.GetAs<DefenseShields>();
+            var shield = Entity.GameLogic.GetAs<DefenseShieldsBlock>()?.shieldLogic;
             if (shield == null) return false;
 
             var attacker = MyEntities.GetEntityById(State.AttackerId);

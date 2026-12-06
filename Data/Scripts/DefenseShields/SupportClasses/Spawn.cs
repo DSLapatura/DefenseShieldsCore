@@ -74,7 +74,7 @@ namespace DefenseShields.Support
                 var ent = new MyEntity { NeedsWorldMatrix = true, Physics = !parented ? new MyHandToolBase.MyBlockingBody(new MyHandToolBase(), parent) { IsPhantom = true } : null };
                 ent.Init(new StringBuilder(displayName), model, myParent, null, null);
                 ent.Name = $"{parent.EntityId}";
-                ent.DefinitionId = new MyDefinitionId(MyObjectBuilderType.Invalid, MyStringHash.GetOrCompute("DefenseShield"));
+                ent.DefinitionId = new MyDefinitionId(MyObjectBuilderType.Invalid, DefenseShields.DefenseShieldSubtypeId);
                 ent.Hierarchy.ChildId = parent.EntityId;
                 MyEntities.Add(ent);
                 return ent;

@@ -184,7 +184,7 @@ namespace DefenseShields
                         var mass = MyGrid.GetCurrentMass();
                         var sPhysics = Shield.CubeGrid.Physics;
                         var momentum = mass * sPhysics.GetVelocityAtPoint(collision.Value);
-                        var damage = (momentum.Length() / 500) * DsState.State.ModulateEnergy;
+                        var damage = (momentum.Length() / 500) * DsState.State.KineticDamageMult;
 
                         var voxelEvent = Session.Instance.VoxelCollisionDmgPool.Get();
                         voxelEvent.Init(voxelBase, this, damage, collision.Value);
@@ -297,7 +297,7 @@ namespace DefenseShields
                 ComputeCollisionPhysics(grid, MyGrid, collisionAvg);
             else if (!_isServer) return;
 
-            var damage = ((ds.ShieldMaxChargeRate * ConvToHp) * DsState.State.ModulateKinetic) * 0.01666666666f;
+            var damage = ((ds.ShieldMaxChargeRate * ConvToHp) * DsState.State.EnergyDamageMult) * 0.01666666666f;
             var shieldEvent = Session.Instance.ShieldEventPool.Get();
             shieldEvent.Init(this, damage, collisionAvg, grid.EntityId);
             Session.Instance.ThreadEvents.Enqueue(shieldEvent);
@@ -350,7 +350,7 @@ namespace DefenseShields
                         if (!_isServer) continue;
 
                         rawDamage += block.Integrity;
-                        if (Session.Enforced.DisableBlockDamage == 0)
+                        if (Session.Enforced.DisableBlockDamage == 0 && _def.Configurations.DamageBlocks)
                             cubeHitSet.Add(accel);
 
                         if (hits > blockDmgNum)
@@ -366,7 +366,7 @@ namespace DefenseShields
                     else return;
                     if (!_isServer) return;
 
-                    var damage = rawDamage * DsState.State.ModulateEnergy;
+                    var damage = rawDamage * DsState.State.KineticDamageMult;
 
                     var blockEvent = Session.Instance.ManyBlocksPool.Get();
                     blockEvent.Init(cubeHitSet, this, damage, collisionAvg, breaching.EntityId);

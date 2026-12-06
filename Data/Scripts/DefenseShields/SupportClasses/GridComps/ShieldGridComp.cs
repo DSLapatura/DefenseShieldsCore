@@ -1,4 +1,5 @@
 ﻿using System.Collections.Concurrent;
+using System.Collections.Generic;
 using Sandbox.Game.Entities;
 using VRage.Game.Components;
 using VRageMath;
@@ -45,15 +46,28 @@ namespace DefenseShields
         public Vector3D[] PhysicsOutside { get; set; } = new Vector3D[642];
 
         public Vector3D[] PhysicsOutsideLow { get; set; } = new Vector3D[162];
-        
-        public Enhancers Enhancer { get; set; }
+
+        public List<ShieldEnhancementCapability> Enhancer { get; set; }
 
         public Modulators Modulator { get; set; }
+
+        public List<CapabilityBase> AllCapabilities { get; set; }
+
+
         public int EmitterMode { get; set; } = -1;
         public long ActiveEmitterId { get; set; }
 
-        public Emitters StationEmitter { get; set; }
-        public Emitters ShipEmitter { get; set; }
+        /// <summary>
+        /// emitter used in station mode
+        /// </summary>
+        public ShieldProjectionCapability StationEmitter { get; set; }
+
+        /// <summary>
+        /// emitter used in ship mode
+        /// </summary>
+        public ShieldProjectionCapability ShipEmitter { get; set; }
+
+
 
         public O2Generators ActiveO2Generator { get; set; }
 
