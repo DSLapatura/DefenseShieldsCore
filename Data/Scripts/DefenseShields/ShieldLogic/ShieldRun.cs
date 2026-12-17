@@ -36,15 +36,13 @@ namespace DefenseShields
 
             SetEnforcements();
 
-            if (Entity.InScene) OnAddedToScene();
-
-
             MaxString = Localization.GetText("InfoShieldMaxString");
             CapString = Localization.GetText("InfoShieldCapString");
             Shield = (IMyUpgradeModule)Entity;
             SuppressHex = !_def?.Visuals?.AlwaysHideHitFaces ?? false;//Shield.BlockDefinition.SubtypeName.Contains("GFA");
             MyCube = (MyCubeBlock)Entity;
             StorageSetup();
+            if (Entity.InScene) OnAddedToScene();
         }
 
         public void OnAddedToScene()
@@ -98,6 +96,7 @@ namespace DefenseShields
 
         public void OnRemovedFromScene()
         {
+            RemoveIntegrityProtection();
             EnhancedVisuals.Remove(this);
             if (!_allInited) return;
             if (Session.Enforced.Debug >= 3) Log.Line($"OnRemovedFromScene: {ShieldMode} - GridId:{Shield.CubeGrid.EntityId} - ShieldId [{Shield.EntityId}]");
@@ -118,6 +117,7 @@ namespace DefenseShields
 
         public void Close()
         {
+            RemoveIntegrityProtection();
             EnhancedVisuals.Remove(this);
             if (!_allInited) return;
             if (Session.Enforced.Debug >= 3) Log.Line($"Close: {ShieldMode} - ShieldId [{Shield.EntityId}]");

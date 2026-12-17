@@ -38,19 +38,24 @@
             catch (Exception ex) { Log.Line($"Exception in PacketizeToClientsInRange: {ex}"); }
         }
 
-        private void ReceivedPacket(byte[] rawData)
+        private void ReceivedPacket(ushort channel, byte[] rawData, ulong sender, bool fromServer)
         {
             try
             {
                 var packet = MyAPIGateway.Utilities.SerializeFromBinary<PacketBase>(rawData);
+                if (packet == null || !IsServer && !fromServer) return;
+                if (IsServer && !(packet is DataEnforce || packet is DataControllerSettings || packet is DataModulatorSettings || packet is DataO2GeneratorSettings || packet is DataSupportSettings)) return;
+                packet.SenderId = sender;
                 if (packet.Received(IsServer) && packet.Entity != null)
                 {
+                    // Settings handlers may normalize the DTO before it is forwarded.
+                    var forwarded = MyAPIGateway.Utilities.SerializeToBinary(packet);
                     var localSteamId = MyAPIGateway.Multiplayer.MyId;
                     foreach (var p in Players.Values)
                     {
                         var id = p.SteamUserId;
                         if (id != localSteamId && id != packet.SenderId && Vector3D.DistanceSquared(p.GetPosition(), packet.Entity.PositionComp.WorldAABB.Center) <= SyncBufferedDistSqr)
-                            MyAPIGateway.Multiplayer.SendMessageTo(PACKET_ID, rawData, p.SteamUserId);
+                            MyAPIGateway.Multiplayer.SendMessageTo(PACKET_ID, forwarded, p.SteamUserId);
                     }
                 }
             }

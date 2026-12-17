@@ -1,6 +1,7 @@
-﻿using System;
+using System;
 using VRage.Utils;
 using VRageMath;
+using static DefenseShields.DS_Structure;
 
 namespace DefenseShields
 {
@@ -75,21 +76,19 @@ namespace DefenseShields
 
             var hp = ShieldMaxCharge * ConvToHp;
             var oldHeat = DsState.State.Heat;
-            var rawHeatScale = DsSet.Settings.AutoManage ? _heatScalerFinal * 2 : _heatScalerFinal;
+            var heatScale = Effects.GetModifiedValue(ModifierParameter.HeatScaler, _heatScalerFinal);//DsSet.Settings.AutoManage ? _heatScalerFinal * _def?.Configurations?.AutoManageHeatScalerMultiplier ?? 1 : _heatScalerFinal;
 
-            var heatScale = (ShieldMode == ShieldType.Station || DsSet.Settings.FortifyShield) && DsState.State.Enhancer ? rawHeatScale * 2.75f : rawHeatScale;
-
-            var thresholdAmount = heatScale * _heatScaleHp;
+            var thresholdAmount = heatScale;
             var heatUnit = hp * thresholdAmount;
-            var scaledOverHeat = OverHeat / _heatScaleTime;
-            var scaledHeatingSteps = HeatingStep / _heatScaleTime;
+
+            var scaledHeatingSteps = (int)Math.Max(1, Effects.GetModifiedValue(ModifierParameter.HeatingInterval, HeatingStep));
 
             var largestSingleHeatDelta = ConsumeLargestSinglePositiveHeatDelta();
             var forceImmediateEvaluation = ShouldForceImmediateHeatEvaluation(
                 largestSingleHeatDelta,
                 heatUnit);
 
-            if (forceImmediateEvaluation && InterruptActiveHeatSinkOnImmediateEvaluation)
+            if (forceImmediateEvaluation && InterruptActiveHeatSinkOnImmediateCycle)
             {
                 if (InterruptActiveHeatSink())
                 {
@@ -103,12 +102,12 @@ namespace DefenseShields
             {
                 if ((heatSinkActive || _sinkCount != 0) && oldMaxHpScaler <= 0.95)
                     DecreaseHeatLevel();
-                else if (!heatSinkActive && oldMaxHpScaler > 0 && _tick - _lastHeatTick >= HeatingStep)
+                else if (!heatSinkActive && oldMaxHpScaler > 0 && _tick - _lastHeatTick >= scaledHeatingSteps)
                     IncreaseMaxHealth();
             }
 
             var lastStep = _currentHeatStep >= 10;
-            var nextCycle = _heatCycle == (_currentHeatStep * scaledHeatingSteps) + scaledOverHeat;
+            var nextCycle = _heatCycle == (_currentHeatStep * scaledHeatingSteps) + scaledHeatingSteps;
             var fastCoolDown =
                 (heatSinkActive || DsState.State.Overload) &&
                 _heatCycle > -1 &&
@@ -120,21 +119,21 @@ namespace DefenseShields
             var signedCoolingAtCritical = lastStep && ChargeMgr.AbsorbHeat < 0;
 
             var backTwoCycles =
-                ((_currentHeatStep - 2) * scaledHeatingSteps) + scaledOverHeat + 1;
+                ((_currentHeatStep - 2) * scaledHeatingSteps) + scaledHeatingSteps + 1;
 
             if (forceImmediateEvaluation)
-                EvaluateHeatLevel(hp, thresholdAmount, scaledHeatingSteps, scaledOverHeat, true);
+                EvaluateHeatLevel(hp, thresholdAmount, scaledHeatingSteps, true);
             else if (fastCoolDown)
-                FastCoolDown(hp, thresholdAmount, scaledHeatingSteps, scaledOverHeat, backTwoCycles);
+                FastCoolDown(hp, thresholdAmount, scaledHeatingSteps, backTwoCycles);
             else if (nextCycle && (!lastStep || signedCoolingAtCritical))
-                EvaluateHeatLevel(hp, thresholdAmount, scaledHeatingSteps, scaledOverHeat);
+                EvaluateHeatLevel(hp, thresholdAmount, scaledHeatingSteps);
             else if (venting)
                 Venting(criticalThreshold);
             else if (leftCritical)
                 NoLongerCritical(backTwoCycles, thresholdAmount, criticalThreshold, hp);
 
             var fallbackTime =
-                _heatCycle > (HeatingStep * 10) + OverHeat &&
+                _heatCycle > (scaledHeatingSteps * 11) &&
                 _tick >= _heatVentingTick;
 
             if (fallbackTime)
@@ -149,7 +148,7 @@ namespace DefenseShields
 
         internal void RegisterSingleHeatDelta(float heatDelta)
         {
-            if (!EnableImmediateHeatEvaluation || heatDelta <= 0)
+            if (!EnableImmediateHeatCycle || heatDelta <= 0)
                 return;
 
             lock (_singleHeatDeltaLock)
@@ -171,7 +170,7 @@ namespace DefenseShields
 
         private bool ShouldForceImmediateHeatEvaluation(float singleHeatDelta, float heatUnit)
         {
-            if (!EnableImmediateHeatEvaluation ||
+            if (!EnableImmediateHeatCycle ||
                 singleHeatDelta <= 0 || heatUnit <= 0 || _currentHeatStep >= 10)
                 return false;
 
@@ -195,12 +194,6 @@ namespace DefenseShields
 
         private void HeatTick()
         {
-            var ewarProt =
-                DsState.State.Enhancer &&
-                ShieldComp?.Modulator?.ModSet != null &&
-                ShieldComp.Modulator.ModSet.Settings.EmpEnabled &&
-                ShieldMode != ShieldType.Station;
-
             var hasSignedHeat = !MyUtils.IsZero(ChargeMgr.AbsorbHeat);
 
             if (_tick30 && (_currentHeatStep > 0 || hasSignedHeat) && _heatCycle == -1)
@@ -208,19 +201,38 @@ namespace DefenseShields
             else if (_heatCycle > -1)
                 _heatCycle++;
 
-            if (ewarProt && _heatCycle == 0)
+        }
+
+        int interval(float interval) { return (int)Math.Max(1, interval); }
+
+        private void RebaseEffectHeatClock(ResolvedShieldEffects previous, ResolvedShieldEffects next)
+        {
+            _heatCycle = RebaseClock(_heatCycle, _currentHeatStep,
+                interval(previous.GetModifiedValue(ModifierParameter.HeatingInterval, HeatingStep)),
+                interval(next.GetModifiedValue(ModifierParameter.HeatingInterval, HeatingStep)));
+        }
+
+        private int RebaseClock(int cycle, int heatStep, int oldStep, int newStep)
+        {
+            if (cycle < 0 || oldStep == newStep) return cycle;
+            var oldNext = heatStep * oldStep + oldStep;
+            var newNext = heatStep * newStep + newStep;
+            var remaining = Math.Max(0, oldNext - cycle) / (double)Math.Max(1, oldStep);
+            return Math.Max(0, Math.Min(newNext - 1, (int)Math.Round(newNext - remaining * newStep)));
+        }
+
+        private float GetResidualHeat(float input, float residual)
+        {
+            switch (HeatAccumulatorType)
             {
-                _heatScaleHp = 0.1f;
-                _heatScaleTime = 5;
-            }
-            else if (!ewarProt && _heatCycle == 0)
-            {
-                _heatScaleHp = 1f;
-                _heatScaleTime = 1;
+                case ShieldHeatAccumulatorType.ClearPositive: return input > 0 ? 0 : residual;
+                case ShieldHeatAccumulatorType.Clear: return 0;
+                case ShieldHeatAccumulatorType.KeepResidual: return residual;
+                default: return 0;
             }
         }
 
-        private void EvaluateHeatLevel(float hp, float thresholdAmount, int scaledHeatingSteps, int scaledOverHeat, bool isImmediate = false)
+        private void EvaluateHeatLevel(float hp, float thresholdAmount, int scaledHeatingSteps, bool isImmediate = false)
         {
             var heatDelta = ChargeMgr.AbsorbHeat;
             var heatUnit = hp * thresholdAmount;
@@ -228,12 +240,12 @@ namespace DefenseShields
             var targetStep = previousStep;
             var residualHeat = 0f;
 
-            bool jump = (isImmediate && HeatLevelJumpOnImmediateEval) || EnableHeatLevelJump;
+            bool jump = (isImmediate && HeatLevelJumpOnImmediateCycle) || EnableHeatLevelJump;
 
             if (heatUnit <= 0 || MyUtils.IsZero(heatDelta))
             {
                 //Passive cooling behavior when an active cycle has no heat input.
-                if (CooldownOnEvaluationEnd && previousStep > 0)
+                if (CooldownOnCycleEnd && previousStep > 0)
                     targetStep = previousStep - 1;
             }
             else if (heatDelta > 0)
@@ -299,19 +311,26 @@ namespace DefenseShields
                     : 0f;
             }
 
+            var cyclesBeforeCooling = Effects.GetModifiedValue(ModifierParameter.CyclesBeforeCooling, CyclesBeforeCooling);
+
+            if (!isImmediate && cyclesBeforeCooling > 0)
+            {
+                _fallbackCycle = heatDelta > 0 ? 1 : _fallbackCycle + 1;
+                if (_fallbackCycle >= cyclesBeforeCooling)
+                {
+                    if (targetStep >= previousStep) targetStep = Math.Max(0, previousStep - 1);
+                    _fallbackCycle = 0;
+                }
+            }
+            else if (cyclesBeforeCooling <= 0) _fallbackCycle = 0;
             _currentHeatStep = Math.Max(0, Math.Min(10, targetStep));
             DsState.State.Heat = _currentHeatStep * 10;
-            _fallbackCycle = 0;
-
-            if (ClearHeatAfterEvaluation)
-                ChargeMgr.AbsorbHeat = 0;
-            else
-                ChargeMgr.AbsorbHeat = residualHeat;
+            ChargeMgr.AbsorbHeat = GetResidualHeat(heatDelta, residualHeat);
 
             _lastObservedAbsorbHeat = ChargeMgr.AbsorbHeat;
 
             if (_currentHeatStep >= 10 && previousStep < 10)
-                _heatVentingTick = _tick + (uint)CoolingStep;
+                _heatVentingTick = _tick + (uint)Effects.GetModifiedValue(ModifierParameter.CoolingInterval, CoolingStep);
             else if (_currentHeatStep < 10)
                 _heatVentingTick = uint.MaxValue;
 
@@ -321,7 +340,7 @@ namespace DefenseShields
             {
                 _heatCycle =
                     ((_currentHeatStep - 1) * scaledHeatingSteps) +
-                    scaledOverHeat + 1;
+                    scaledHeatingSteps + 1;
             }
 
             if (Session.Enforced.Debug >= 4 && previousStep != _currentHeatStep)
@@ -329,7 +348,7 @@ namespace DefenseShields
                 Log.Line(
                     $"Heat evaluation: {previousStep} -> {_currentHeatStep}, " +
                     $"delta:{heatDelta}, residual:{ChargeMgr.AbsorbHeat}, " +
-                    $"jump:{EnableHeatLevelJump}, clear:{ClearHeatAfterEvaluation}, " +
+                    $"jump:{EnableHeatLevelJump}, accumulatorType:{HeatAccumulatorType}, " +
                     $"ShieldId [{Shield.EntityId}]");
             }
         }
@@ -389,12 +408,11 @@ namespace DefenseShields
             float hp,
             float thresholdAmount,
             int scaledHeatingSteps,
-            int scaledOverHeat,
             int backTwoCycles)
         {
             var currentThreshold = hp * thresholdAmount * _currentHeatStep;
             var backOneCycles =
-                ((_currentHeatStep - 1) * scaledHeatingSteps) + scaledOverHeat + 1;
+                ((_currentHeatStep - 1) * scaledHeatingSteps) + scaledHeatingSteps + 1;
 
             _heatCycle = backOneCycles;
             DropHeat(backTwoCycles, currentThreshold);
@@ -412,7 +430,7 @@ namespace DefenseShields
             _sinkCount = 0;
             HeatSinkCount = DsSet.Settings.SinkHeatCount;
 
-            var hpLoss = DsSet.Settings.FortifyShield ? 0.1 : 0.05;
+            var hpLoss = Effects.GetModifiedValue(ModifierParameter.HpCapDecrementAfterHeatSink, _def.Heat.HpCapDecrementAfterHeatSink);
             DsState.State.MaxHpReductionScaler =
                 (float)MathHelper.Clamp(
                     Math.Round(DsState.State.MaxHpReductionScaler + hpLoss, 3),
@@ -442,9 +460,9 @@ namespace DefenseShields
                     $"ShieldId [{Shield.EntityId}]");
             }
 
-            _heatVentingTick = _tick + (uint)CoolingStep;
+            _heatVentingTick = _tick + (uint)Effects.GetModifiedValue(ModifierParameter.CoolingInterval, CoolingStep);
 
-            if (ClearHeatAfterEvaluation)
+            if (HeatAccumulatorType == ShieldHeatAccumulatorType.Clear || HeatAccumulatorType == ShieldHeatAccumulatorType.ClearPositive)
                 ChargeMgr.AbsorbHeat = 0;
             else
                 ChargeMgr.AbsorbHeat = Math.Max(0f, ChargeMgr.AbsorbHeat - criticalThreshold);

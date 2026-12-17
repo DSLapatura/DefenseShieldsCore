@@ -13,7 +13,7 @@ namespace DefenseShields
             internal const float ConvToWatts = 0.01f;
             private const uint SideDownInterval = 900;
 
-            internal readonly RunningAverageCalculator NormalAverage = new RunningAverageCalculator(1800);
+            internal RunningAverageCalculator NormalAverage = new RunningAverageCalculator(1800);
 
             internal DefenseShields Controller;
             internal int SidesOnline;
@@ -244,6 +244,20 @@ namespace DefenseShields
                         break;
                     default:
                         break;
+                }
+            }
+
+            internal void SynchronizeSidesFromCharge()
+            {
+                var sides = Controller?.DsState?.State.ShieldSides;
+                if (sides == null || sides.Length == 0) return;
+                var charge = ReinforcementPolicy.SideCharge(Controller.DsState.State.Charge, Controller.ShieldChargeBase, sides.Length);
+                SidesOnline = 0;
+                foreach (var side in sides)
+                {
+                    side.Charge = charge; side.Absorb = 0;
+                    side.Online = charge > 0;
+                    if (side.Online) SidesOnline++;
                 }
             }
 

@@ -1,4 +1,4 @@
-﻿using Sandbox.Game.Entities;
+using Sandbox.Game.Entities;
 using Sandbox.ModAPI;
 using VRage.Utils;
 
@@ -46,14 +46,6 @@ namespace DefenseShields
                 ShieldComp.GridIsMoving = false;
             }
 
-            var checkFortState = (ShieldComp.GridIsMoving || _comingOnline) && DsSet.Settings.FortifyShield;
-
-            if (checkFortState && MyGrid.Physics.LinearVelocity.LengthSquared() > _def.Configurations.FortifySpeedLimit * _def.Configurations.FortifySpeedLimit)
-            {
-                FitChanged = true;
-                DsSet.Settings.FortifyShield = false;
-            }
-
             _shapeChanged = _halfExtentsChanged || !DsState.State.EllipsoidAdjust.Equals(_oldEllipsoidAdjust) || !DsState.State.ShieldFudge.Equals(_oldShieldFudge) || _updateMobileShape;
             _entityChanged = ShieldComp.GridIsMoving || _comingOnline || _shapeChanged;
 
@@ -99,36 +91,35 @@ namespace DefenseShields
 
             ConstructAaab = expandedAabb;
             DsState.State.RealGridHalfExtents = expandedAabb.HalfExtents;
-            if (DsSet.Settings.SphereFit || DsSet.Settings.FortifyShield)
+
+            var fit = (float)UtilsStatic.GetFit(DsSet.Settings.Fit);
+            if (DsSet.Settings.SphereFit)
             {
-                var fortify = DsSet.Settings.FortifyShield ? 2 : 1;
-                var fit = (float)UtilsStatic.GetFit(DsSet.Settings.Fit) * 0.5f;
                 var scaler = 4f;
                 if (shieldGrid.GridSizeEnum == MyCubeSize.Small && DsSet.Settings.Fit < 15) scaler = 5;
 
-                var size = (expandedAabb.HalfExtents.Max() * fortify) * fit;
-                
+                var size = expandedAabb.HalfExtents.Max() * fit * 0.5f;
+
                 if (size < expandedAabb.HalfExtents.Max())
                     size = expandedAabb.HalfExtents.Max();
 
 
                 var vectorSize = new Vector3D(size, size, size);
-
-                var fudge = shieldGrid.GridSize * scaler;
+                var fudge = ProjectionCellSize * scaler;
                 var extentsDiff = DsState.State.GridHalfExtents.LengthSquared() - vectorSize.LengthSquared();
-                if (extentsDiff < -1 || extentsDiff > 1 || DsState.State.GridHalfExtents == Vector3D.Zero || !fudge.Equals(DsState.State.ShieldFudge)) DsState.State.GridHalfExtents = vectorSize;
+                if (forceUpdate || extentsDiff < -1 || extentsDiff > 1 || DsState.State.GridHalfExtents == Vector3D.Zero || !fudge.Equals(DsState.State.ShieldFudge)) DsState.State.GridHalfExtents = vectorSize;
                 DsState.State.ShieldFudge = fudge;
             }
             else
             {
-                var offset = MyGrid.GridSize * 0.5;
+                var offset = ProjectionCellSize * 0.5;
                 DsState.State.ShieldFudge = 0f;
                 var extentsDiff = DsState.State.GridHalfExtents.Length() - expandedAabb.HalfExtents.Length();
                 var overThreshold = extentsDiff < -offset || extentsDiff > offset || forceUpdate; //first grow, second shrink
                 if (overThreshold || DsState.State.GridHalfExtents == Vector3D.Zero) DsState.State.GridHalfExtents = expandedAabb.HalfExtents;
             }
             
-            _halfExtentsChanged = !MyUtils.IsEqual(DsState.State.GridHalfExtents, _oldGridHalfExtents) || (DsSet.Settings.SphereFit || DsSet.Settings.FortifyShield) && SettingsUpdated;
+            _halfExtentsChanged = !MyUtils.IsEqual(DsState.State.GridHalfExtents, _oldGridHalfExtents) || DsSet.Settings.SphereFit && SettingsUpdated;
 
             if (_halfExtentsChanged || SettingsUpdated)
             {
@@ -145,7 +136,7 @@ namespace DefenseShields
 
         private void GetShapeAdjust()
         {
-            if (DsSet.Settings.SphereFit || DsSet.Settings.FortifyShield) DsState.State.EllipsoidAdjust = 1f;
+            if (DsSet.Settings.SphereFit) DsState.State.EllipsoidAdjust = 1f;
             else DsState.State.EllipsoidAdjust = UtilsStatic.GetFit(DsSet.Settings.Fit);
         }
 
@@ -155,7 +146,7 @@ namespace DefenseShields
             FitChanged = false;
             _shapeEvent = false;
 
-            if (!_isServer || !GridIsMobile) return;
+            if (!_isServer || !GridIsMobile && ManualProjectionDimensions) return;
             CreateHalfExtents(force);
         }
 
@@ -176,7 +167,7 @@ namespace DefenseShields
             var wOffset = MathHelper.Clamp(DsSet.Settings.ShieldOffset.X * offsetMulti, -xMax, xMax);
             var hOffset = MathHelper.Clamp(DsSet.Settings.ShieldOffset.Y * offsetMulti, -yMax, yMax);
             var dOffset = MathHelper.Clamp(DsSet.Settings.ShieldOffset.Z * offsetMulti, -zMax, zMax);
-            var localOffsetMeters = new Vector3D(wOffset, hOffset, dOffset) * MyGrid.GridSize;
+            var localOffsetMeters = new Vector3D(wOffset, hOffset, dOffset) * ProjectionCellSize;
 
             var gridMatrix = MyGrid.PositionComp.WorldMatrixRef;
             var worldOffset = Vector3D.TransformNormal(localOffsetMeters, gridMatrix); 
@@ -198,7 +189,7 @@ namespace DefenseShields
 
                 IMyUpgradeModule emitter;
                 if (_isServer) 
-                    emitter = ShieldComp.StationEmitter.Emitter;
+                    emitter = ShieldComp.ActiveProjection?.Emitter;
                 else 
                     emitter = (IMyUpgradeModule)MyEntities.GetEntityById(DsState.State.ActiveEmitterId, true);
 
@@ -208,7 +199,16 @@ namespace DefenseShields
                 }
 
 
-                var blockGridPosMeters = new Vector3D(emitter.Position) * MyGrid.GridSize;
+                var blockGridPosMeters = new Vector3D(emitter.Position) * emitter.CubeGrid.GridSize;
+                if (!ManualProjectionDimensions)
+                {
+                    var construct = ConstructAaab;
+                    if (construct.HalfExtents.LengthSquared() <= 0) construct = MyGrid.PositionComp.LocalAABB;
+                    var needed = construct.HalfExtents + Vector3D.Abs(construct.Center - blockGridPosMeters - localOffsetMeters);
+                    width = (float)needed.X;
+                    height = (float)needed.Y;
+                    depth = (float)needed.Z;
+                }
                 var localOffsetPosMeters = localOffsetMeters + blockGridPosMeters; 
                 var emitterCenter = emitter.PositionComp.GetPosition();
                 var offsetLMatrix = Matrix.CreateWorld(localOffsetPosMeters, Vector3D.Forward, Vector3D.Up);
@@ -219,8 +219,17 @@ namespace DefenseShields
 
                 WorldEllipsoidCenter = OffsetEmitterWMatrix.Translation;
 
-                var halfDistToCenter = 1000 - Vector3D.Distance(WorldEllipsoidCenter, emitterCenter);
+                var halfDistToCenter = Math.Max(30, 1000 - Vector3D.Distance(WorldEllipsoidCenter, emitterCenter));
                 var vectorScale = new Vector3D(MathHelper.Clamp(width, 30, halfDistToCenter), MathHelper.Clamp(height, 30, halfDistToCenter), MathHelper.Clamp(depth, 30, halfDistToCenter));
+                float multiplier = Effects.GetModifiedValue(DS_Structure.ModifierParameter.RadiusModifier, 1, true, false, false, false);
+                float addition = Effects.GetModifiedValue(DS_Structure.ModifierParameter.RadiusModifier, 0, false, true, false, true);
+                vectorScale *= multiplier * (_def?.Configurations?.RadiusModifier ?? 1);
+                vectorScale.X += addition * (vectorScale.X / vectorScale.Max());
+                if (vectorScale.X < 0.1) vectorScale.X = 0.1;
+                vectorScale.Y += addition * (vectorScale.Y / vectorScale.Max());
+                if (vectorScale.Y < 0.1) vectorScale.Y = 0.1;
+                vectorScale.Z += addition * (vectorScale.Z / vectorScale.Max());
+                if (vectorScale.Z < 0.1) vectorScale.Z = 0.1;
 
                 DetectionMatrix = MatrixD.Rescale(OffsetEmitterWMatrix, vectorScale);
                 ShieldShapeMatrix = MatrixD.Rescale(offsetLMatrix, vectorScale);
@@ -251,7 +260,7 @@ namespace DefenseShields
 
 
                 //scale = Math.Sqrt(Area(ShieldEllipsoid) / Area(ReferenceEllipsoid));
-                var referenceEllipsoidAreaMod = DsState.State.Enhancer && ShieldMode == ShieldType.Station ? 100f : DsState.State.Enhancer && DsSet.Settings.FortifyShield ? 12f + Math.Sqrt(DsSet.Settings.Fit) : 1f;
+                var referenceEllipsoidAreaMod = 1;
                 var scaleSquared = _ellipsoidSurfaceArea / (DefaultReferenceEllipsoidArea * referenceEllipsoidAreaMod);
                 var rawScaler = Math.Sqrt(scaleSquared);
                 _sizeScaler = (float)rawScaler;
@@ -296,7 +305,20 @@ namespace DefenseShields
 
         private void CreateMobileShape(Vector3D localOffsetMeters)
         {
-            ShieldSize = (DsState.State.GridHalfExtents * DsState.State.EllipsoidAdjust) + DsState.State.ShieldFudge;
+            Vector3D size = ((DsState.State.GridHalfExtents * DsState.State.EllipsoidAdjust) + DsState.State.ShieldFudge) * (_def?.Configurations?.RadiusModifier ?? 1);
+
+            float multiplier = Effects.GetModifiedValue(DS_Structure.ModifierParameter.RadiusModifier, 1, true, false, false, false);
+            float addition = Effects.GetModifiedValue(DS_Structure.ModifierParameter.RadiusModifier, 0, false, true, false, false);
+            size *= multiplier;
+            size.X += addition * (size.X / size.Max());
+            if (size.X < 0.1) size.X = 0.1;
+            size.Y += addition * (size.Y / size.Max());
+            if (size.Y < 0.1) size.Y = 0.1;
+            size.Z += addition * (size.Z / size.Max());
+            if (size.Z < 0.1) size.Z = 0.1;
+
+            ShieldSize = size;
+
             var mobileMatrix = MatrixD.Rescale(MatrixD.Identity, ShieldSize);
             mobileMatrix.Translation = MyGrid.PositionComp.LocalAABB.Center + localOffsetMeters;
             ShieldShapeMatrix = mobileMatrix;

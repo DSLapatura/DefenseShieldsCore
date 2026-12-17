@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -154,25 +154,21 @@ namespace DefenseShields
             try
             {
                 if (ModControl) return;
-                var comp = block?.GameLogic?.GetAs<Modulators>();
+                var comp = ModUi.Get(block);
                 ModSep1 = TerminalHelpers.Separator(comp?.Modulator, "DS-M_sep1");
                 ModDamage = TerminalHelpers.AddModSlider(comp?.Modulator, "DS-M_DamageModulation", Localization.GetText("TerminalModDamageTitle"), Localization.GetText("TerminalModDamageTooltip"), ModUi.GetDamage, ModUi.SetDamage, null, ModUi.GetDamageVis, ModUi.ModWriter);
-                ModDamage.SetLimits(-200, 200);
+                ModDamage.SetLimits(ModUi.MinimumBias, ModUi.MaximumBias);
                 ModSep2 = TerminalHelpers.Separator(comp?.Modulator, "DS-M_sep2");
-                ModReInforce = TerminalHelpers.AddCheckbox(comp?.Modulator, "DS-M_ModulateReInforceProt", Localization.GetText("TerminalModReInforceTitle"), Localization.GetText("TerminalModReInforceTooltip"), ModUi.GetReInforceProt, ModUi.SetReInforceProt);
                 AggregateModulation = TerminalHelpers.AddCheckbox(comp?.Modulator, "DS-M_AggreateModulation", Localization.GetText("TerminalPassiveModulationTitle"), Localization.GetText("TerminalPassiveModulationTooltip"), ModUi.GetAggregateModulation, ModUi.SetAggregateModulation, ModUi.GetAggregateModulationVis);
                 ModVoxels = TerminalHelpers.AddCheckbox(comp?.Modulator, " DS-M_ModulateVoxels", Localization.GetText("TerminalModVoxelsTitle"), Localization.GetText("TerminalModVoxelsTooltip"), ModUi.GetVoxels, ModUi.SetVoxels, null, null, "Voxels On", "Voxels Off");
                 ModGrids = TerminalHelpers.AddCheckbox(comp?.Modulator, "DS-M_ModulateGrids", Localization.GetText("TerminalModGridsTitle"), Localization.GetText("TerminalModGridsTooltip"), ModUi.GetGrids, ModUi.SetGrids, null, null, "Grids On", "Grids Off");
                 ModAllies = TerminalHelpers.AddCheckbox(comp?.Modulator, "DS-M_ModulateAllies", Localization.GetText("TerminalModAlliesTitle"), Localization.GetText("TerminalModAlliesTooltip"), ModUi.GetAllies, ModUi.SetAllies, null, null, "Allies On", "Allies Off");
-                ModEmp = TerminalHelpers.AddCheckbox(comp?.Modulator, "DS-M_ModulateEmpProt", Localization.GetText("TerminalModEmpTitle"), Localization.GetText("TerminalModEmpTooltip"), ModUi.GetEmpProt, ModUi.SetEmpProt);
 
                 CreateActionDamageModRate<IMyUpgradeModule>(ModDamage);
 
                 CreateAction<IMyUpgradeModule>(ModVoxels);
                 CreateAction<IMyUpgradeModule>(ModGrids);
                 CreateAction<IMyUpgradeModule>(AggregateModulation);
-                CreateAction<IMyUpgradeModule>(ModEmp);
-                CreateAction<IMyUpgradeModule>(ModReInforce);
                 ModControl = true;
             }
             catch (Exception ex) { Log.Line($"Exception in CreateModulatorUi: {ex}"); }
@@ -184,7 +180,7 @@ namespace DefenseShields
             if (comp == null)
                 return;
 
-            var max = comp.ShieldMode == DefenseShields.ShieldType.Station ? 70 : 39;
+            var max = comp?.Projection?.ShieldProjectionDef?.MaxProjectionDistance ?? 39;
             var currentValue = DsUi.GetOffsetDepth(blk);
             var nextValue = currentValue + 1 < max ? currentValue + 1 : currentValue; 
             DsUi.SetOffsetDepth(blk, nextValue);
@@ -196,7 +192,7 @@ namespace DefenseShields
             if (comp == null)
                 return;
 
-            var max = comp.ShieldMode == DefenseShields.ShieldType.Station ? 70 : 39;
+            var max = comp?.Projection?.ShieldProjectionDef?.MaxProjectionDistance ?? 39;
             var currentValue = DsUi.GetOffsetDepth(blk);
             var nextValue = currentValue - 1 > -max ? currentValue - 1 : currentValue;
             DsUi.SetOffsetDepth(blk, nextValue);
@@ -207,7 +203,7 @@ namespace DefenseShields
             var comp = blk?.GameLogic?.GetAs<DefenseShieldsBlock>()?.shieldLogic;
             if (comp == null)
                 return;
-            var max = comp.ShieldMode == DefenseShields.ShieldType.Station ? 70 : 39;
+            var max = comp?.Projection?.ShieldProjectionDef?.MaxProjectionDistance ?? 39;
             var currentValue = DsUi.GetOffsetWidth(blk);
             var nextValue = currentValue + 1 < max ? currentValue + 1 : currentValue;
             DsUi.SetOffsetWidth(blk, nextValue);
@@ -219,7 +215,7 @@ namespace DefenseShields
             if (comp == null)
                 return;
 
-            var max = comp.ShieldMode == DefenseShields.ShieldType.Station ? 70 : 39;
+            var max = comp?.Projection?.ShieldProjectionDef?.MaxProjectionDistance ?? 39;
             var currentValue = DsUi.GetOffsetWidth(blk);
             var nextValue = currentValue - 1 > -max ? currentValue - 1 : currentValue;
             DsUi.SetOffsetWidth(blk, nextValue);
@@ -231,7 +227,7 @@ namespace DefenseShields
             if (comp == null)
                 return;
 
-            var max = comp.ShieldMode == DefenseShields.ShieldType.Station ? 70 : 39;
+            var max = comp?.Projection?.ShieldProjectionDef?.MaxProjectionDistance ?? 39;
             var currentValue = DsUi.GetOffsetHeight(blk);
             var nextValue = currentValue + 1 < max ? currentValue + 1 : currentValue;
             DsUi.SetOffsetHeight(blk, nextValue);
@@ -243,7 +239,7 @@ namespace DefenseShields
             if (comp == null)
                 return;
 
-            var max = comp.ShieldMode == DefenseShields.ShieldType.Station ? 70 : 39;
+            var max = comp?.Projection?.ShieldProjectionDef?.MaxProjectionDistance ?? 39;
             var currentValue = DsUi.GetOffsetHeight(blk);
             var nextValue = currentValue - 1 > -max ? currentValue - 1 : currentValue;
             DsUi.SetOffsetHeight(blk, nextValue);
@@ -313,7 +309,7 @@ namespace DefenseShields
 
         internal static bool IsModulator(IMyTerminalBlock blk)
         {
-            var comp = blk?.GameLogic?.GetAs<Modulators>();
+            var comp = ModUi.Get(blk);
             return comp != null;
         }
 
@@ -528,23 +524,17 @@ namespace DefenseShields
             try
             {
                 LastTerminalId = tBlock.EntityId;
-                if (DefenseShieldInit.ShieldControllerDefinitions.ContainsKey(tBlock.BlockDefinition.SubtypeId))
-                {
-                    SetCustomDataToShieldFreq(myTerminalControls);
-                }
-                else
-                {
-                    switch (tBlock.BlockDefinition.SubtypeId)
-                    {
-                        case "LargeShieldModulator":
-                        case "SmallShieldModulator":
-                            SetCustomDataToPassword(myTerminalControls);
-                            break;
-                        default:
-                            if (!CustomDataReset) ResetCustomData(myTerminalControls);
-                            break;
-                    }
-                }
+                var roles = ShieldCustomData.Roles(tBlock);
+                var customData = myTerminalControls.FirstOrDefault(control => control.Id == "CustomData");
+                var title = customData as IMyTerminalControlTitleTooltip;
+                if (title == null) return;
+                if (roles == ShieldConfigRole.Controller) { title.Title = ShieldFreq; title.Tooltip = MyStringId.GetOrCompute("[ShieldFrequency]=frequency"); }
+                else if (roles == ShieldConfigRole.Authentication) { title.Title = Password; title.Tooltip = MyStringId.GetOrCompute("[AccessFrequency]=frequency"); }
+                else if (roles != ShieldConfigRole.None)
+                { title.Title = MyStringId.GetOrCompute("Shield Configuration"); title.Tooltip = MyStringId.GetOrCompute("[ShieldFrequency]=frequency\n[AccessFrequency]=frequency"); }
+                else { title.Title = MySpaceTexts.Terminal_CustomData; title.Tooltip = MySpaceTexts.Terminal_CustomDataTooltip; }
+                customData.RedrawControl();
+                CustomDataReset = roles == ShieldConfigRole.None;
 
             }
             catch (Exception ex) { Log.Line($"Exception in CustomControls: {ex}"); }
@@ -640,7 +630,7 @@ namespace DefenseShields
                     a.Name = new StringBuilder(name).Append(" On/Off");
                     a.Icon = iconToggle;
                     a.ValidForGroups = true;
-                    a.Enabled = IsModulator;
+                    a.Enabled = b => (c.Visible == null || c.Visible(b)) && (c.Enabled == null || c.Enabled(b));
 
                     a.Action = (b) => c.Setter(b, !c.Getter(b));
                     if (writer != null)
@@ -657,7 +647,7 @@ namespace DefenseShields
                         a.Icon = iconOn;
                         a.ValidForGroups = true;
                         a.Action = (b) => c.Setter(b, true);
-                        a.Enabled = IsModulator;
+                        a.Enabled = b => (c.Visible == null || c.Visible(b)) && (c.Enabled == null || c.Enabled(b));
                         if (writer != null)
                             a.Writer = writer;
 
@@ -668,7 +658,7 @@ namespace DefenseShields
                         a.Name = new StringBuilder(name).Append(" Off");
                         a.Icon = iconOff;
                         a.ValidForGroups = true;
-                        a.Enabled = IsModulator;
+                        a.Enabled = b => (c.Visible == null || c.Visible(b)) && (c.Enabled == null || c.Enabled(b));
                         a.Action = (b) => c.Setter(b, false);
                         if (writer != null)
                             a.Writer = writer;
@@ -898,12 +888,10 @@ namespace DefenseShields
                 {
                     var a = MyAPIGateway.TerminalControls.CreateAction<T>(id + "_KiFull");
                     a.Name = new StringBuilder($"{Localization.GetText("FullKinetic")} ").Append(name);
-                    if (!gridSizeDefaultValue)
-                        a.Name.Append(" (").Append(300.ToString("0.###")).Append(")");
                     a.Icon = iconReset;
                     a.ValidForGroups = true;
-                    a.Enabled = IsModulator;
-                    a.Action = (b) => c.Setter(b,  200);
+                    a.Enabled = ModUi.GetDamageVis;
+                    a.Action = (b) => c.Setter(b, ModUi.MaximumBias(b));
                     a.Writer = ModUi.ModWriter;
 
                     MyAPIGateway.TerminalControls.AddAction<T>(a);
@@ -911,12 +899,10 @@ namespace DefenseShields
                 {
                     var a = MyAPIGateway.TerminalControls.CreateAction<T>(id + "_EnFull");
                     a.Name = new StringBuilder($"{Localization.GetText("FullEnergy")} ").Append(name);
-                    if (!gridSizeDefaultValue)
-                        a.Name.Append(" (").Append((-300).ToString("0.###")).Append(")");
                     a.Icon = iconIncrease;
                     a.ValidForGroups = true;
-                    a.Enabled = IsModulator;
-                    a.Action = (b) => c.Setter(b,  -200);
+                    a.Enabled = ModUi.GetDamageVis;
+                    a.Action = (b) => c.Setter(b, ModUi.MinimumBias(b));
                     a.Writer = ModUi.ModWriter;
 
                     MyAPIGateway.TerminalControls.AddAction<T>(a);
@@ -925,12 +911,10 @@ namespace DefenseShields
                 {
                     var a = MyAPIGateway.TerminalControls.CreateAction<T>(id + "_KiHalf");
                     a.Name = new StringBuilder($"{Localization.GetText("HalfKinetic")} ").Append(name);
-                    if (!gridSizeDefaultValue)
-                        a.Name.Append(" (").Append(200.ToString("0.###")).Append(")");
                     a.Icon = iconReset;
                     a.ValidForGroups = true;
-                    a.Enabled = IsModulator;
-                    a.Action = (b) => c.Setter(b, 100);
+                    a.Enabled = ModUi.GetDamageVis;
+                    a.Action = (b) => c.Setter(b, ModUi.MaximumBias(b) / 2);
                     a.Writer = ModUi.ModWriter;
 
                     MyAPIGateway.TerminalControls.AddAction<T>(a);
@@ -938,12 +922,10 @@ namespace DefenseShields
                 {
                     var a = MyAPIGateway.TerminalControls.CreateAction<T>(id + "_EnHalf");
                     a.Name = new StringBuilder($"{Localization.GetText("HalfEnergy")} ").Append(name);
-                    if (!gridSizeDefaultValue)
-                        a.Name.Append(" (").Append((-200).ToString("0.###")).Append(")");
                     a.Icon = iconIncrease;
                     a.ValidForGroups = true;
-                    a.Enabled = IsModulator;
-                    a.Action = (b) => c.Setter(b, -100);
+                    a.Enabled = ModUi.GetDamageVis;
+                    a.Action = (b) => c.Setter(b, ModUi.MinimumBias(b) / 2);
                     a.Writer = ModUi.ModWriter;
 
                     MyAPIGateway.TerminalControls.AddAction<T>(a);
@@ -952,22 +934,20 @@ namespace DefenseShields
                 {
                     var a = MyAPIGateway.TerminalControls.CreateAction<T>(id + "_Reset");
                     a.Name = new StringBuilder($"{Localization.GetText("ActionDefault")} ").Append(name);
-                    if (!gridSizeDefaultValue)
-                        a.Name.Append(" (").Append(defaultValue.ToString("0.###")).Append(")");
                     a.Icon = iconIncrease;
                     a.ValidForGroups = true;
-                    a.Enabled = IsModulator;
-                    a.Action = (b) => c.Setter(b, defaultValue);
+                    a.Enabled = ModUi.GetDamageVis;
+                    a.Action = (b) => c.Setter(b, ModUi.Get(b)?.Definition.Bias.DefaultValue ?? 0);
                     a.Writer = ModUi.ModWriter;
 
                     MyAPIGateway.TerminalControls.AddAction<T>(a);
                 }
                 {
                     var a = MyAPIGateway.TerminalControls.CreateAction<T>(id + "_Increase");
-                    a.Name = new StringBuilder($"{Localization.GetText("ActionIncrease")} ").Append(name).Append(" (+").Append(modifier.ToString("0.###")).Append(")");
+                    a.Name = new StringBuilder($"{Localization.GetText("ActionIncrease")} ").Append(name);
                     a.Icon = iconIncrease;
                     a.ValidForGroups = true;
-                    a.Enabled = IsModulator;
+                    a.Enabled = ModUi.GetDamageVis;
                     a.Action = ActionAddDamageMod;
                     a.Writer = ModUi.ModWriter;
 
@@ -975,10 +955,10 @@ namespace DefenseShields
                 }
                 {
                     var a = MyAPIGateway.TerminalControls.CreateAction<T>(id + "_Decrease");
-                    a.Name = new StringBuilder($"{Localization.GetText("ActionDecrease")} ").Append(name).Append(" (-").Append(modifier.ToString("0.###")).Append(")");
+                    a.Name = new StringBuilder($"{Localization.GetText("ActionDecrease")} ").Append(name);
                     a.Icon = iconDecrease;
                     a.ValidForGroups = true;
-                    a.Enabled = IsModulator;
+                    a.Enabled = ModUi.GetDamageVis;
                     a.Action = ActionSubtractDamageMod;
                     a.Writer = ModUi.ModWriter;
 
@@ -996,8 +976,7 @@ namespace DefenseShields
                 MyAPIGateway.TerminalControls.GetControls<IMyUpgradeModule>(out controls);
                 var damageMod = controls.First((x) => x.Id.ToString() == "DS-M_DamageModulation");
                 var c = (IMyTerminalControlSlider)damageMod;
-                var newValue = MathHelper.Clamp((Math.Round((c.Getter(b) + 20) / 20) * 20), -200, 200);
-                c.Enabled = IsModulator;
+                var newValue = c.Getter(b) + ModUi.Step(b);
                 c.Setter(b, (float) newValue);
             }
             catch (Exception ex) { Log.Line($"Exception in ActionAddDamageMod: {ex}"); }
@@ -1011,8 +990,7 @@ namespace DefenseShields
                 MyAPIGateway.TerminalControls.GetControls<IMyUpgradeModule>(out controls);
                 var chargeRate = controls.First((x) => x.Id.ToString() == "DS-M_DamageModulation");
                 var c = (IMyTerminalControlSlider)chargeRate;
-                var newValue = MathHelper.Clamp((Math.Round((c.Getter(b) - 20) / 20) * 20), -200, 200);;
-                c.Enabled = IsModulator;
+                var newValue = c.Getter(b) - ModUi.Step(b);
                 c.Setter(b, (float) newValue);
             }
             catch (Exception ex) { Log.Line($"Exception in ActionSubtractDamageMod: {ex}"); }

@@ -1,4 +1,4 @@
-﻿namespace DefenseShields
+namespace DefenseShields
 {
     using System;
     using System.ComponentModel;
@@ -93,6 +93,18 @@
         //[ProtoMember(44)] public float ChargeFront;
         //[ProtoMember(45)] public float ChargeBack;
         [ProtoMember(46)] public ShieldSideInfo[] ShieldSides;
+        [ProtoMember(47)] public long ModulationSourceId;
+        [ProtoMember(48)] public ResolvedShieldEffects Effects = new ResolvedShieldEffects();
+        [ProtoMember(49), DefaultValue(true)] public bool IgnoreVoxels = true;
+        [ProtoMember(50)] public bool AllowGrids;
+        [ProtoMember(51)] public bool AllowAlliedPlayers;
+        [ProtoMember(52)] public bool EwarProtection;
+        [ProtoMember(53)] public long EwarSourceId;
+        [ProtoMember(54)] public long IntegritySourceId;
+        [ProtoMember(55)] public bool IntegrityExternalBarrier;
+        [ProtoMember(56)] public float IntegrityDamageMultiplier = 1;
+        [ProtoMember(57)] public bool IntegrityCutVoxels;
+        [ProtoMember(58)] public int IntegrityPriority;
     }
 
     [ProtoContract]
@@ -125,6 +137,7 @@
         [ProtoMember(25)] public int SinkHeatCount;
         [ProtoMember(26), DefaultValue(-1)] public float PowerWatts = 999f;
         [ProtoMember(27), DefaultValue(true)] public bool AutoManage = true;
+        [ProtoMember(28)] public bool StationDimensionsInitialized;
     }
 
     [ProtoContract]

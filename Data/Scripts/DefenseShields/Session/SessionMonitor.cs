@@ -78,7 +78,7 @@ namespace DefenseShields
                     var monitorList = ListMyEntityPool.Get();
                     if (EntSlotTick && RefreshCycle == s.MonitorSlot) MonitorRefreshTasks(s, ref monitorList, reInforce, ref newSub);
 
-                    if (reInforce) return;
+                    if (reInforce && !s.ExternalBarrierEnabled) return;
                     if (Tick < s.LastWokenTick + 400)
                     {
                         s.Asleep = false;
@@ -158,7 +158,7 @@ namespace DefenseShields
 
         internal void MonitorRefreshTasks(DefenseShields s, ref List<MyEntity> monitorList, bool reInforce, ref bool newSub)
         {
-            if (reInforce)
+            if (reInforce && !s.ExternalBarrierEnabled)
             {
                 var newMode = !s.ReInforcedShield;
                 if (!newMode) return;
@@ -451,23 +451,12 @@ namespace DefenseShields
                     if (s.WasPaused) continue;
 
                     var grid = ent as MyCubeGrid;
-                    if (grid != null && s.DsState.State.ReInforce && s.ShieldComp.SubGrids.ContainsKey(grid))
-                    {
-                        iShield = s;
-                        refreshCount++;
-                    }
-                    else if (!ent.InScene || ent.MarkedForClose || !s.ResetEnts(ent, Tick))
+                    if (!ent.InScene || ent.MarkedForClose || !s.ExternalBarrierEnabled || !s.ResetEnts(ent, Tick))
                     {
                         myProtector.Shields.Remove(s);
                         entsLostShield++;
                     }
                     else refreshCount++;
-
-                    if (iShield == null && myProtector.IntegrityShield == s)
-                    {
-                        removeIShield = true;
-                        myProtector.IntegrityShield = null;
-                    }
 
                     var detectedStates = s.PlayerByShield || s.MoverByShield || Tick <= s.LastWokenTick + 580 || iShield != null || removeIShield;
                     if (ScalerChanged || detectedStates)
@@ -477,11 +466,9 @@ namespace DefenseShields
                     }
                 }
 
-                if (iShield != null)
-                {
-                    myProtector.Shields.Remove(iShield);
-                    myProtector.IntegrityShield = iShield;
-                }
+                DefenseShields.RefreshIntegritySelection(myProtector);
+                iShield = myProtector.IntegrityShield;
+                refreshCount += myProtector.IntegrityShields.Count;
 
                 if (refreshCount == 0)
                 {
@@ -513,7 +500,7 @@ namespace DefenseShields
                     {
                         s.DeformEnabled = true;
                         s.ProtectSubs(Tick);
-                        continue;
+                        if (!s.ExternalBarrierEnabled) continue;
                     }
 
                     if (Tick600) s.CleanWebEnts();

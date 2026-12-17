@@ -1,4 +1,4 @@
-﻿using VRage.Collections;
+using VRage.Collections;
 
 namespace DefenseShields
 {
@@ -288,8 +288,8 @@ namespace DefenseShields
                 return;
             }
 
-            var iFortified = DsSet.Settings.FortifyShield && DsState.State.Enhancer;
-            var bFortified = ds.DsSet.Settings.FortifyShield && ds.DsState.State.Enhancer;
+            var iFortified = EffectiveFortify && Effects.PreferShieldCollision;
+            var bFortified = ds.EffectiveFortify && ds.Effects.PreferShieldCollision;
 
             var iWinForceFight = iFortified && !bFortified;
             var iLoseForceFight = !iFortified && bFortified;
@@ -469,8 +469,7 @@ namespace DefenseShields
 
             float sMass;
             if (e2IsStatic) sMass = float.MaxValue * 0.001f;
-            else if (DsSet.Settings.FortifyShield && DsState.State.Enhancer) sMass = entity2.GetCurrentMass() * 2;
-            else sMass = entity2.GetCurrentMass();
+            else sMass = entity2.GetCurrentMass() * Effects.MassMultiplier;
             var bCom = e1Physics.CenterOfMassWorld;
             var bMassRelation = bMass / sMass;
             var bRelationClamp = MathHelper.Clamp(bMassRelation, 0, 1);
@@ -582,7 +581,7 @@ namespace DefenseShields
                 Entity1 = entity1,
                 Entity2 = entity2,
                 E1IsStatic = true,
-                E2IsStatic = false,
+                E2IsStatic = e2IsStatic,
                 E1IsHeavier = true,
                 E2IsHeavier = false,
                 Mass1 = sMass,

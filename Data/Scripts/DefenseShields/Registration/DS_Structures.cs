@@ -1,5 +1,6 @@
 ﻿using System.Collections.Generic;
 using ProtoBuf;
+using System.ComponentModel;
 using VRageMath;
 
 
@@ -36,14 +37,18 @@ namespace DefenseShields
 		{
 			[ProtoMember(1)] public string BlockSubtypeId;
 			[ProtoMember(2)] public string[] ControllerSubtypeIds = null;
-			[ProtoMember(3)] public ShieldBlockAnimDef BlockAnim = new ShieldBlockAnimDef();
+			[ProtoMember(3)] public float RequiredPowerMW = 0.01f;
 
-			[ProtoMember(4)] public ShieldProjectionDef Projection = null;
-			[ProtoMember(5)] public ShieldEnhancementDef Enhancement = null;
-			[ProtoMember(6)] public ShieldModulationDef Modulation = null;
-			[ProtoMember(7)] public ShieldEwarProtectionDef EwarProtection = null;
-			[ProtoMember(8)] public ShieldIntegrityProtectionDef IntegrityProtection = null;
-			[ProtoMember(9)] public ShieldAuthenticationDef Authentication = null;
+			[ProtoMember(4)] public ShieldBlockAnimDef BlockAnim = new ShieldBlockAnimDef();
+
+			[ProtoMember(5)] public ShieldEffectDef[] Effects = new ShieldEffectDef[0];
+
+			[ProtoMember(6)] public ShieldProjectionDef Projection = null;
+			[ProtoMember(7)] public ShieldModulationDef Modulation = null;
+			[ProtoMember(8)] public ShieldEwarProtectionDef EwarProtection = null;
+			[ProtoMember(9)] public ShieldIntegrityProtectionDef IntegrityProtection = null;
+			[ProtoMember(10)] public ShieldAuthenticationDef Authentication = null;
+
 
 			[ProtoMember(99)] public int Priority = 0;
 		}
@@ -92,27 +97,193 @@ namespace DefenseShields
 
 			[ProtoMember(7)] public Dictionary<string, float> BlockEnergyDensityMultiplier;
 
-			[ProtoMember(8)] public float AutoManageMultiplier = 1f;
-			[ProtoMember(9)] public float AutoManageHeatThresholdMultiplier = 2f;
-			[ProtoMember(10)] public float AutoManageHpMultiplier = 0.9f;
+
+			[ProtoMember(9)] public float PenetrationStart = 20f;
+			//[ProtoMember(10)] public float AutoManagePenetrationStart = 40f;
+			//[ProtoMember(11)] public float AutoManageModeEfficiency = 0.75f;
+			//[ProtoMember(12)] public float AutoManageHpModifier = 0.9f;
+			//[ProtoMember(13)] public float AutoManageHeatScalerModifier = 2f;
+
+			[ProtoMember(14)] public bool GrantProtectionOnAuthenticatedEntry = true;
+
+			[ProtoMember(15)] public float DensityCompensationFactor = 0;
+			[ProtoMember(16)] public float KineticDamageModifier = 1;
+			[ProtoMember(17)] public float EnergyDamageModifier = 1;
+			[ProtoMember(18)] public float RadiusModifier = 1;
+			[ProtoMember(19)] public float MassModifier = 1;
 		}
 
 		[ProtoContract]
 		public class ShieldHeatDef
 		{
 			[ProtoMember(1)] public bool EnableHeatLevelJump = false;
-			[ProtoMember(2)] public bool ClearHeatAfterEvaluation = true;
-			[ProtoMember(3)] public bool EnableImmediateHeatEvaluation = true;
-			[ProtoMember(4)] public bool InterruptActiveHeatSinkOnImmediateEvaluation = true;
-			[ProtoMember(5)] public int ImmediateHeatJumpLevels = 2;
-			[ProtoMember(6)] public bool HeatLevelJumpOnImmediateEval = true;
-			[ProtoMember(7)] public bool CooldownOnEvaluationEnd = true;
+			[ProtoMember(2)] public ShieldHeatAccumulatorType HeatAccumulatorType = ShieldHeatAccumulatorType.Clear;
+			[ProtoMember(3)] public bool EnableImmediateHeatCycle = true;
+			[ProtoMember(4)] public bool InterruptHeatSinkOnImmediateCycle = true;
+			[ProtoMember(5)] public int ImmediateHeatJumpLevels = 2;//if a single hit can increase 2 heat levels, then immediate cycle will trigger
+			[ProtoMember(6)] public bool HeatLevelJumpOnImmediateCycle = true;//always trigger a heat jump on immediate cycle, not affected by EnableHeatLevelJump
+			[ProtoMember(7)] public bool CooldownOnCycleEnd = true;
 			[ProtoMember(8)] public int HeatingInterval = 600;
 			[ProtoMember(9)] public int CoolingInterval = 1200;
 			[ProtoMember(10)] public int FastCooldownInterval = 200;
 			[ProtoMember(11)] public int FastCooldownTotalTime = 600;
 			[ProtoMember(12)] public int OverloadCooldownInterval = 200;
+			[ProtoMember(13)] public int CyclesBeforeCooling = 1;
+			[ProtoMember(14)] public float HpsEfficiencyAtMaxHeat = -1;
+			[ProtoMember(15)] public float HpCapDecrementAfterHeatSink = 0.05f;
+			[ProtoMember(16)] public float HpCapIncrementAfterCycle = 0.05f;
 		}
+
+		public enum ShieldHeatAccumulatorType { Clear, ClearPositive, KeepResidual }
+		#endregion
+
+		#region effects
+
+		public enum EffectProjectionMode { Any, Ship, Station }
+		public enum EffectPhysicalState { Any, Static, Dynamic }
+		public enum ShieldEffectOperation { Multiply, Add, Override }
+		public enum ModifierParameter
+		{
+			//Enforcements
+			BaseScaler = 1,
+			HeatScaler = 2,
+			BlockScaler = 3,
+			HpsEfficiency = 4,
+			MaintenanceCost = 5,
+			PowerScaler = 6,
+			OverloadTime = 7,
+			MwPerCell = 8,
+			MaxHP = 9,
+			MinHP = 10,
+			MaxRecharge = 11,
+			MinRecharge = 12,
+
+			//Configurations, start from 16
+			FortifySpeedLimit = 16,
+			PenetrationStart = 17,
+			AutoManagePenetrationStart = 18,
+			AutoManageModeEfficiency = 19,
+			AutoManageHpModifier = 20,
+			AutoManageHeatScalerModifier = 21,
+			DensityCompensationFactor = 22,
+			KineticDamageModifier = 23,
+			EnergyDamageModifier = 24,
+			RadiusModifier = 25,
+			MassModifier = 26,
+
+			//Heat, start from 64
+			ImmediateHeatJumpLevels = 64,
+			HeatingInterval = 65,
+			CoolingInterval = 66,
+			FastCooldownInterval = 67,
+			FastCooldownTotalTime = 68,
+			OverloadCooldownInterval = 69,
+			CyclesBeforeCooling = 70,
+			HpsEfficiencyAtMaxHeat = 71,
+			HpCapDecrementAfterHeatSink = 72,
+			HpCapIncrementAfterCycle = 73,
+
+
+			//Others, start from 128
+
+			CapacityAreaDivisor = 128,
+			HeatThresholdMultiplier,
+
+			//max value for id is 254
+		}
+
+		public enum SwitchParameter
+		{
+			//Configurations
+			DamageBlocks = 1,
+			AllowFortify,
+			AllowShunting,
+			GrantProtectionOnAuthenticatedEntry,
+
+			//Heat
+			EnableHeatLevelJump = 8,
+			EnableImmediateHeatCycle,
+			InterruptActiveHeatSinkOnImmediateCycle,
+			HeatLevelJumpOnImmediateCycle,
+			CooldownOnCycleEnd,
+		}
+
+		public const byte ModifierParameterMaxIndex = 130;
+		public const byte SwitchParameterMaxIndex = 130;
+
+		[ProtoContract]
+		public class ShieldEffectDef
+		{
+			[ProtoMember(1)] public string EffectId;
+			[ProtoMember(2)] public int MaxStack = 1;
+			[ProtoMember(3)] public int EffectPriority = 0;
+			[ProtoMember(4)] public EffectProjectionMode ProjectionMode = EffectProjectionMode.Any;
+			[ProtoMember(5)] public EffectPhysicalState PhysicalState = EffectPhysicalState.Any;
+			[ProtoMember(6)] public bool RequireFortify;
+			[ProtoMember(7)] public bool RequireAutoManage;
+
+			[ProtoMember(10)] public ShieldEffectModifier[] EffectModifiers = new ShieldEffectModifier[0];
+			[ProtoMember(11)] public ShieldEffectSwitch[] EffectSwitch = new ShieldEffectSwitch[0];
+
+			[ProtoMember(9)] public ShieldFortifyDef Fortify;
+
+		}
+
+		[ProtoContract]
+		public class ShieldEffectModifier
+		{
+			[ProtoMember(1)] public ModifierParameter Parameter;
+			[ProtoMember(2)] public float Value = 1;
+			[ProtoMember(3)] public ShieldEffectOperation Operation = ShieldEffectOperation.Multiply;
+
+
+			public static ShieldEffectModifier Multiply(ModifierParameter parameter, float value)
+			{
+				return new ShieldEffectModifier
+				{
+					Parameter = parameter,
+					Value = value,
+					Operation = ShieldEffectOperation.Multiply
+				};
+			}
+
+			public static ShieldEffectModifier Add(ModifierParameter parameter, float value)
+			{
+				return new ShieldEffectModifier
+				{
+					Parameter = parameter,
+					Value = value,
+					Operation = ShieldEffectOperation.Add
+				};
+			}
+
+			public static ShieldEffectModifier Override(ModifierParameter parameter, float value)
+			{
+				return new ShieldEffectModifier
+				{
+					Parameter = parameter,
+					Value = value,
+					Operation = ShieldEffectOperation.Override
+				};
+			}
+		}
+
+		[ProtoContract]
+		public class ShieldEffectSwitch
+		{
+			[ProtoMember(1)] public SwitchParameter Parameter;
+			[ProtoMember(2)] public bool Value = true;
+
+			public static ShieldEffectSwitch Apply(SwitchParameter parameter, bool value)
+			{
+				return new ShieldEffectSwitch
+				{
+					Parameter = parameter,
+					Value = value,
+				};
+			}
+		}
+
 		#endregion
 
 		#region capabilities
@@ -121,48 +292,101 @@ namespace DefenseShields
 		{
 			[ProtoMember(1)] public ProjectionTypeEnum SupportedType = ProjectionTypeEnum.AutoConvert;
 			[ProtoMember(2)] public bool LOSCheck = true;
-			[ProtoMember(3)] public bool ManualAdjustDimensions = true;
+			[ProtoMember(3)] public float MaxProjectionDistance = 39;
+			[ProtoMember(4)] public bool ManualAdjustDimensions = true;
 
 			[ProtoMember(98)] public int ApplyPriority = 0;
 		}
 
+
 		[ProtoContract]
-		public class ShieldEnhancementDef
+		public class ShieldFortifyDef
 		{
-			[ProtoMember(1)] public bool StaticOnly = true;
-
-			[ProtoMember(2)] public float ShieldHpMultiplier = 2;
-			[ProtoMember(3)] public float ShieldPowerCostMultiplier = 2;
-			[ProtoMember(4)] public float HpsEfficiencyMultiplier = 3.5f;
-			[ProtoMember(5)] public float UnitSurfaceHpAddition = 88f;
-
-			[ProtoMember(97)] public bool AllowStack = false;
-			[ProtoMember(98)] public int ApplyPriority = 0;
+			//[ProtoMember(1)] public float RadiusMultiplier = 2;
+			//[ProtoMember(2)] public float CapacityAreaDivisorBase = 12;
+			//[ProtoMember(3)] public float CapacityAreaFitSqrtFactor = 1;
+			//[ProtoMember(4)] public float HpsAtZeroHeat = 3.5f;
+			//[ProtoMember(5)] public float HpsAtMaxHeat = 1;
+			//[ProtoMember(6)] public float HeatThresholdMultiplier = 2.75f;
+			//[ProtoMember(7)] public float HeatSinkMaxHpLoss = 0.1f;
+			//[ProtoMember(8)] public float EffectiveMassMultiplier = 2;
+			[ProtoMember(9)] public bool SkipSelfImpulse = true;
+			[ProtoMember(10)] public bool PreferShieldCollision = true;
+			//[ProtoMember(11)] public float DensityCompensationFactor = 0.5f;
 		}
 
 		[ProtoContract]
 		public class ShieldModulationDef
 		{
-			[ProtoMember(1)] public bool StaticOnly = true;
-
-			[ProtoMember(2)] public float KineticModulationMax = 2;
-			[ProtoMember(3)] public float EnergyModulationMax = 2;
-
+			// Old removed fields 1..3 remain reserved.
+			[ProtoMember(10)] public ShieldModulationBiasDef Bias = new ShieldModulationBiasDef();
+			[ProtoMember(11)] public ShieldAggregateModulationDef Aggregate = new ShieldAggregateModulationDef();
+			[ProtoMember(12)] public PlayerChangeableSettingDef IgnoreVoxels = PlayerChangeableSetting(true);
+			[ProtoMember(13)] public PlayerChangeableSettingDef AllowGrids = PlayerChangeableSetting(false);
+			[ProtoMember(14)] public PlayerChangeableSettingDef AllowAllies = PlayerChangeableSetting(false);
 			[ProtoMember(98)] public int ApplyPriority = 0;
+		}
+
+		[ProtoContract]
+		public class ShieldModulationBiasDef
+		{
+			[ProtoMember(1)] public int DefaultValue = 0;
+			[ProtoMember(2)] public int Min = -200;
+			[ProtoMember(3)] public int Max = 200;
+			[ProtoMember(4)] public int Step = 20;
+			[ProtoMember(5)] public float Scale = 100;
+			[ProtoMember(6)] public bool PlayerCanChange = true;
+		}
+
+		[ProtoContract]
+		public class ShieldAggregateModulationDef
+		{
+			[ProtoMember(1)] public bool DefaultValue = true;
+			[ProtoMember(2)] public int WindowSamples = 1800;
+			[ProtoMember(3)] public float MatchDistance = 0.8f;
+			[ProtoMember(4)] public float DecayRate = 1;
+			[ProtoMember(5)] public bool PlayerCanChange = true;
+		}
+
+		public static PlayerChangeableSettingDef PlayerChangeableSetting(bool defaultValue, bool playerCanChange = true)
+		{
+			return new PlayerChangeableSettingDef
+			{
+				DefaultValue = defaultValue,
+				PlayerCanChange = playerCanChange
+			};
+		}
+
+		[ProtoContract]
+		public class PlayerChangeableSettingDef
+		{
+			[ProtoMember(1)] public bool DefaultValue;
+			[ProtoMember(2)] public bool PlayerCanChange = true;
 		}
 
 		[ProtoContract]
 		public class ShieldEwarProtectionDef
 		{
-			[ProtoMember(1)] public bool StaticOnly = true;
-
+			[ProtoMember(1)] public PlayerChangeableSettingDef Enabled = PlayerChangeableSetting(false);
+			[ProtoMember(2)] public EffectProjectionMode ProjectionMode = EffectProjectionMode.Any;
+			[ProtoMember(3)] public bool RequireEnhancement;
+			// Old wrapped-effect tag 4 stays reserved.
+			[ProtoMember(5)] public ShieldEffectDef[] EffectsWhileEffective = new ShieldEffectDef[0];
 			[ProtoMember(98)] public int ApplyPriority = 0;
 		}
 
 		[ProtoContract]
 		public class ShieldIntegrityProtectionDef
 		{
-			[ProtoMember(1)] public bool StaticOnly = true;
+			[ProtoMember(1)] public PlayerChangeableSettingDef Enabled = PlayerChangeableSetting(false);
+			[ProtoMember(2)] public EffectProjectionMode ProjectionMode = EffectProjectionMode.Any;
+			[ProtoMember(3)] public bool RequireEnhancement;
+			[ProtoMember(4)] public ShieldEffectDef[] EffectsWhileEffective = new ShieldEffectDef[0];
+
+			[ProtoMember(5)] public bool CutVoxelsOnContact = true;
+			[ProtoMember(6)] public bool ExternalBarrierEnabled;
+
+			[ProtoMember(7)] public float DamageToShieldMultiplier = 1;
 
 			[ProtoMember(98)] public int ApplyPriority = 0;
 		}
@@ -170,13 +394,14 @@ namespace DefenseShields
 		[ProtoContract]
 		public class ShieldAuthenticationDef
 		{
-			[ProtoMember(1)] public bool StaticOnly = true;
+			[ProtoMember(1)] public bool IncludeMechanicalSubgrids = true;
+			[ProtoMember(98)] public int ApplyPriority = 0;
 		}
 
 		[ProtoContract]
 		public class ShieldConfigOverriderDef
 		{
-			[ProtoMember(1)] public bool StaticOnly = true;
+
 		}
 
 		#endregion

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using DefenseShields.Support;
 using Sandbox.Game.Entities;
@@ -31,14 +31,14 @@ namespace DefenseShields
             }
         }
 
-        public void CleanWebEnts()
+        public void CleanWebEnts(bool force = false)
         {
             AuthenticatedCache.Clear();
             IgnoreCache.Clear();
 
             foreach (var info in ProtectedEntCache) {
 
-                if (_tick - info.Value.LastTick > 180) {
+                if (force || _tick - info.Value.LastTick > 180) {
 
                     ProtectCache cache;
                     if (ProtectedEntCache.TryRemove(info.Key, out cache))
@@ -52,7 +52,7 @@ namespace DefenseShields
 
             foreach (var webent in WebEnts) {
 
-                if (_tick - webent.Value.LastTick > 180) {
+                if (force || _tick - webent.Value.LastTick > 180) {
 
                     EntIntersectInfo removedEnt;
                     WebEnts.TryRemove(webent.Key, out removedEnt);
@@ -66,18 +66,7 @@ namespace DefenseShields
 
         public void ProtectSubs(uint tick)
         {
-            foreach (var sub in ShieldComp.SubGrids.Keys)
-            {
-                MyProtectors protectors;
-                Session.Instance.GlobalProtect.TryGetValue(sub, out protectors);
-
-                if (protectors == null)
-                {
-                    protectors = Session.Instance.GlobalProtect[sub] = Session.ProtSets.Get();
-                    protectors.Init(LogicSlot, tick);
-                }
-                protectors.IntegrityShield = this;
-            }
+            RefreshIntegrityProtection(tick);
         }
 
         public bool ResetEnts(MyEntity ent, uint tick)
@@ -112,7 +101,7 @@ namespace DefenseShields
             var shieldsStartIndex = PruneList.Count;
             foreach (var eShield in EnemyShields) PruneList.Add(eShield);
 
-            var disableVoxels = Session.Enforced.DisableVoxelSupport == 1 || ShieldComp.Modulator == null || ShieldComp.Modulator.ModSet.Settings.ModulateVoxels;
+            var disableVoxels = Session.Enforced.DisableVoxelSupport == 1 || DsState.State.IgnoreVoxels;
             var voxelFound = false;
             var shieldFound = false;
             var entChanged = false;
@@ -331,7 +320,7 @@ namespace DefenseShields
             }
 
             var voxel = ent as MyVoxelBase;
-            if (voxel != null && (Session.Enforced.DisableVoxelSupport == 1 || ShieldComp.Modulator == null || ShieldComp.Modulator.ModSet.Settings.ModulateVoxels || !GridIsMobile)) return Ent.Ignore;
+            if (voxel != null && (Session.Enforced.DisableVoxelSupport == 1 || DsState.State.IgnoreVoxels || !GridIsMobile)) return Ent.Ignore;
 
             if (EntityBypass.Contains(ent)) return Ent.Ignore;
 
@@ -355,7 +344,7 @@ namespace DefenseShields
 
                 var playerrelationship = MyIDModule.GetRelationPlayerBlock(MyCube.IDModule.Owner, playerId, MyOwnershipShareModeEnum.Faction);
 
-                var modulateAllies = (ShieldComp.Modulator != null && ShieldComp.Modulator.ModSet.Settings.AllowAllies);
+                var modulateAllies = DsState.State.AllowAlliedPlayers;
                 if (playerrelationship == MyRelationsBetweenPlayerAndBlock.Owner || playerrelationship == MyRelationsBetweenPlayerAndBlock.FactionShare || modulateAllies && playerrelationship == MyRelationsBetweenPlayerAndBlock.Friends)
                 {
                     var playerInShield = CustomCollision.PointInShield(ent.PositionComp.WorldAABB.Center, DetectMatrixOutsideInv);
@@ -372,35 +361,13 @@ namespace DefenseShields
             var grid = ent as MyCubeGrid;
             if (grid != null)
             {
-                var modulateGrids = (ShieldComp.Modulator != null && ShieldComp.Modulator.ModSet.Settings.ModulateGrids) || Session.Enforced.DisableEntityBarrier == 1;
+                var modulateGrids = DsState.State.AllowGrids || Session.Enforced.DisableEntityBarrier == 1;
 
-                ModulatorGridComponent modComp;
-                grid.Components.TryGet(out modComp);
-                if (!string.IsNullOrEmpty(modComp?.ModulationPassword) && modComp.ModulationPassword == Shield.CustomData)
+                if (AuthenticationRegistry.Authenticates(grid, ShieldFrequency))
                 {
-                    var modShield = modComp.Modulator?.ShieldComp?.DefenseShields;
-                    if (modShield != null)
-                    {
-                        foreach (var subGrid in modShield.ShieldComp.SubGrids.Keys)
-                        {
-                            if (ShieldEnt.PositionComp.WorldVolume.Intersects(grid.PositionComp.WorldVolume))
-                            {
-                                if (CustomCollision.CornerOrCenterInShield(grid, DetectMatrixOutsideInv, _resetEntCorners) > 0) return Ent.Protected;
-                                AuthenticatedCache.Add(subGrid);
-                            }
-                            else AuthenticatedCache.Add(subGrid);
-                        }
-                        return Ent.Authenticated;
-                    }
-                    foreach (var subGrid in modComp.SubGrids)
-                    {
-                        if (ShieldEnt.PositionComp.WorldVolume.Intersects(grid.PositionComp.WorldVolume))
-                        {
-                            if (CustomCollision.CornerOrCenterInShield(grid, DetectMatrixOutsideInv, _resetEntCorners) > 0) return Ent.Protected;
-                            AuthenticatedCache.Add((MyCubeGrid)subGrid);
-                        }
-                        else AuthenticatedCache.Add((MyCubeGrid)subGrid);
-                    }
+                    if (_def.Configurations.GrantProtectionOnAuthenticatedEntry &&
+                        CustomCollision.NewObbPointsInShield(grid, DetectMatrixOutsideInv, _obbPoints) > 0) return Ent.Protected;
+                    return Ent.Authenticated;
                 }
 
                 List<long> bigOwners;
@@ -435,7 +402,7 @@ namespace DefenseShields
 
                 ShieldGridComponent shieldComponent;
                 grid.Components.TryGet(out shieldComponent);
-                if (shieldComponent?.DefenseShields?.ShieldComp != null && shieldComponent.DefenseShields.NotFailed && shieldComponent.DefenseShields.DsState != null && !shieldComponent.DefenseShields.DsState.State.ReInforce)
+                if (shieldComponent?.DefenseShields?.ShieldComp != null && shieldComponent.DefenseShields.NotFailed && shieldComponent.DefenseShields.DsState != null && shieldComponent.DefenseShields.ExternalBarrierEnabled)
                 {
                     var dsComp = shieldComponent.DefenseShields;
                     var shieldEntity = MyCube.Parent;

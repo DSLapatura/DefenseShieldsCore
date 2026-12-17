@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using VRage.Game;
 using VRage.Game.Entity;
@@ -17,160 +17,15 @@ namespace DefenseShields
     public partial class DefenseShields
     {
         #region Shield Support Blocks
-
-
-        public void GetModulationInfo()
-        {
-            var update = false;
-            if (ShieldComp.Modulator != null && ShieldComp.Modulator.ModState.State.Online)
-            {
-                float modEnergyRatio;
-                float modKineticRatio;
-                ComputeModBonus(ShieldComp.Modulator, out modEnergyRatio, out modKineticRatio);
-                if (!DsState.State.KineticDamageMult.Equals(modKineticRatio) || !DsState.State.EnergyDamageMult.Equals(modEnergyRatio) || !EwarProtection.Equals(ShieldComp.Modulator.ModSet.Settings.EmpEnabled) || !DsState.State.ReInforce.Equals(ShieldComp.Modulator.ModSet.Settings.ReInforceEnabled)) update = true;
-                DsState.State.KineticDamageMult = modKineticRatio;
-                DsState.State.EnergyDamageMult = modEnergyRatio;
-                if (DsState.State.Enhancer)
-                {
-                    EwarProtection = ShieldComp.Modulator.ModSet.Settings.EmpEnabled;
-                    DsState.State.ReInforce = ShieldComp.Modulator.ModSet.Settings.ReInforceEnabled;
-                }
-
-                if (_isServer && update && Session.Instance.Tick - LastModulateChangeTick >= 20)
-                {
-                    LastModulateChangeTick = Session.Instance.Tick;
-                    StateChangeRequest = true;
-                }
-            }
-            else if (_tick - InitTick > 30)
-            {
-                if (!DsState.State.KineticDamageMult.Equals(1f) || !DsState.State.EnergyDamageMult.Equals(1f) || EwarProtection || DsState.State.ReInforce) update = true;
-                DsState.State.KineticDamageMult = 1f;
-                DsState.State.EnergyDamageMult = 1f;
-                EwarProtection = false;
-                DsState.State.ReInforce = false;
-                if (_isServer && update)
-                {
-                    StateChangeRequest = true;
-                }
-            }
-        }
-
-        private void ComputeModBonus(Modulators comp, out float modEnergyRatio, out float modKineticRatio)
-        {
-            int minValue = -2;
-            int maxValue = 2;
-
-            var modEn = comp.ModState.State.ModulateEnergy;
-            var modKi = comp.ModState.State.ModulateKinetic;
-
-            double abs1 = Math.Abs(modEn);
-            double abs2 = Math.Abs(modKi);
-
-            if (comp.ModSet.Settings.AggregateModulation != AggregateModulation)
-            {
-                ChargeMgr.NormalAverage.Clear();
-                AggregateModulation = comp.ModSet.Settings.AggregateModulation;
-            }
-
-            if (DsSet.Settings.AutoManage)
-            {
-                modEnergyRatio = 1;
-                modKineticRatio = 1;
-                return;
-            }
-
-            if (!comp.ModSet.Settings.AggregateModulation) {
-                modEnergyRatio = (float) abs1;
-                modKineticRatio = (float) abs2;
-                return;
-            }
-
-            double originalValue = abs1 > abs2 ? modEn : modKi;
-
-            if (originalValue < 0)
-                originalValue += 1;
-            else if (originalValue > 0)
-                originalValue -= 1;
-
-            double normalizedValue = (originalValue - minValue) / (maxValue - minValue) * 2 - 1;
-
-            var normFlipped = -normalizedValue;
-            double distance = Math.Abs(normFlipped - ChargeMgr.AverageNormDamage);
-
-            if (distance > 0.8)
-            {
-                modEnergyRatio = (float)abs1;
-                modKineticRatio = (float)abs2;
-            }
-            else
-            {
-                double decayRate = -1; // you can tweak this number to adjust how quickly the bonus reduces
-                double bonus;
-                if (abs1 > abs2)
-                {
-                    var damageGap = abs1 - 1f;
-                    bonus = !MyUtils.IsZero(distance) ? damageGap * Math.Exp(decayRate * distance) : damageGap;
-                    modEnergyRatio = (float)MathHelperD.Clamp(abs1 - bonus, 1, 3);
-                    modKineticRatio = (float)abs2;
-                }
-                else
-                {
-                    var damageGap = abs2 - 1f;
-                    bonus = !MyUtils.IsZero(distance) ? damageGap * Math.Exp(decayRate * distance) : damageGap;
-                    modEnergyRatio = (float)abs1;
-                    modKineticRatio = (float)MathHelperD.Clamp(abs2 - bonus, 1, 3);
-                }
-            }
-        }
+        public void GetModulationInfo() { RefreshSupportCapabilities(); }
+        public void GetEnhancernInfo() { RefreshSupportCapabilities(); }
 
         private void SetModulatorQuickKey()
         {
-            if (ShieldComp.Modulator != null && ShieldComp.Modulator.ModState.State.Online) {
-
-                if (DsSet.Settings.AutoManage) {
-                    if (Session.Instance.Settings.ClientConfig.Notices)
-                        Session.Instance.SendNotice($"Cannot change modulation with Automatic Management enabled");
-                    return;
-                }
-                if (Session.Instance.UiInput.KineticReleased)
-                    Session.Instance.ActionAddDamageMod(ShieldComp.Modulator.Modulator);
-                else if (Session.Instance.UiInput.EnergyReleased)
-                    Session.Instance.ActionSubtractDamageMod(ShieldComp.Modulator.Modulator);
-                if (Session.Instance.Settings.ClientConfig.Notices)
-                    Session.Instance.SendNotice($"Shield modulation -- Kinetic [{ShieldComp.Modulator.ModState.State.ModulateKinetic}] - Energy [{ShieldComp.Modulator.ModState.State.ModulateEnergy}]");
-            }
-        }
-
-        public void GetEnhancernInfo()
-        {
-            var update = false;
-            if (ShieldComp.Enhancer != null && ShieldComp.Enhancer.EnhState.State.Online)
-            {
-                if (_enhancements == null || !DsState.State.Enhancer) update = true;
-                _enhancements = ShieldComp.Enhancer.ShieldEnhancerDef.Enhancement;
-                DsState.State.EnhancerPowerMulti = _enhancements.ShieldPowerCostMultiplier;
-                DsState.State.EnhancerProtMulti = 1000;
-                DsState.State.Enhancer = true;
-                if (update) {
-                    UpdateDimensions = true;
-                    StateChangeRequest = true;
-                }
-            }
-            else if (_tick - InitTick > 30)
-            {
-                if (_enhancements != null || DsState.State.Enhancer) update = true;
-                DsState.State.EnhancerPowerMulti = 1;
-                DsState.State.EnhancerProtMulti = 1;
-                DsState.State.Enhancer = false;
-                _enhancements = null;
-                if (!DsState.State.Overload) DsState.State.ReInforce = false;
-                
-                if (update) {
-                    UpdateDimensions = true;
-                    StateChangeRequest = true;
-                }
-            }
+            var source = ShieldComp?.Modulator;
+            if (source == null || DsSet.Settings.AutoManage) return;
+            if (Session.Instance.UiInput.KineticReleased) Session.Instance.ActionAddDamageMod(source.Block);
+            else if (Session.Instance.UiInput.EnergyReleased) Session.Instance.ActionSubtractDamageMod(source.Block);
         }
         #endregion
 

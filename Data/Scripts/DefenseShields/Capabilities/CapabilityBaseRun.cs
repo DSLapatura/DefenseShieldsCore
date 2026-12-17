@@ -59,7 +59,7 @@ namespace DefenseShields
 
         public virtual void OnRemovedFromScene()
         {
-
+            ClearControllerLink();
         }
 
         public virtual void OnBeforeRemovedFromContainer()
@@ -69,8 +69,8 @@ namespace DefenseShields
 
         public virtual void Close()
         {
-            ShieldComp = null;
-            if (Sink != null)
+            ClearControllerLink();
+            if (Sink != null && Sink != blockComp?.PowerSink)
             {
                 ResourceInfo = new MyResourceSinkInfo
                 {
@@ -81,6 +81,7 @@ namespace DefenseShields
                 Sink.Init(MyStringHash.GetOrCompute("Utility"), ResourceInfo);
                 Sink = null;
             }
+            Sink = null;
         }
 
         public virtual void MarkForClose()

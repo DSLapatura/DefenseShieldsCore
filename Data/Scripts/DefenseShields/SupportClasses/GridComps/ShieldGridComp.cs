@@ -47,11 +47,26 @@ namespace DefenseShields
 
         public Vector3D[] PhysicsOutsideLow { get; set; } = new Vector3D[162];
 
-        public List<ShieldEnhancementCapability> Enhancer { get; set; }
-
-        public Modulators Modulator { get; set; }
+        internal readonly List<ShieldEnhancementCapability> EnhancementSources = new List<ShieldEnhancementCapability>();
+        internal readonly List<ShieldEnhancementCapability> ActiveEnhancements = new List<ShieldEnhancementCapability>();
+        internal readonly List<ShieldDamageModulationCapability> ModulationSources = new List<ShieldDamageModulationCapability>();
+        internal readonly List<ShieldEwarProtectionCapability> EwarSources = new List<ShieldEwarProtectionCapability>();
+        internal readonly List<ShieldIntegrityProtectionCapability> IntegritySources = new List<ShieldIntegrityProtectionCapability>();
+        internal ShieldEwarProtectionCapability EwarSource;
+        internal ShieldIntegrityProtectionCapability IntegritySource;
+        internal bool ResolvingSupport;
+        public ShieldDamageModulationCapability Modulator { get; set; }
 
         public List<CapabilityBase> AllCapabilities { get; set; }
+
+        internal readonly List<ShieldProjectionCapability> ProjectionSources = new List<ShieldProjectionCapability>();
+        internal ShieldProjectionCapability ActiveProjection;
+        internal bool ProjectionIsStatic;
+        internal int ProjectionGridSize = -1;
+        internal uint ProjectionRevision;
+        internal uint ProjectionSelectionTick = uint.MaxValue;
+        internal bool ProjectionSelectionDirty = true;
+        internal bool ResolvingProjection;
 
 
         public int EmitterMode { get; set; } = -1;

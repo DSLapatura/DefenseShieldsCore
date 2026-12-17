@@ -1,4 +1,4 @@
-﻿
+
 using Sandbox.Game.Entities;
 
 namespace DefenseShields.Support
@@ -121,7 +121,7 @@ namespace DefenseShields.Support
             var foundInfo = Shield.WebEnts.TryGetValue(CollisionData.Entity1, out entInfo);
             if (!foundInfo || entInfo.LastCollision == tick) return;
 
-            var fortified = Shield.DsSet.Settings.FortifyShield && Shield.DsState.State.Enhancer;
+            var fortified = Shield.EffectiveFortify && Shield.Effects.PreferShieldCollision;
 
             if (!entInfo.Slowed && !CollisionData.E1IsStatic && (!CollisionData.E1IsHeavier || fortified) && (CollisionData.E2IsStatic || fortified || CollisionData.Mass2 / CollisionData.Mass1 >= 10))
             {
@@ -156,7 +156,7 @@ namespace DefenseShields.Support
                 }
             }
 
-            if (!CollisionData.E2IsStatic && !fortified)
+            if (!CollisionData.E2IsStatic && !(Shield.EffectiveFortify && Shield.Effects.SkipSelfImpulse))
             {
                 if (entInfo.ConsecutiveCollisions == 0) CollisionData.Entity2.Physics.ApplyImpulse(CollisionData.ImpDirection2, CollisionData.CollisionCorrection2);
                 if (CollisionData.E1IsHeavier)
@@ -422,6 +422,11 @@ namespace DefenseShields.Support
 
         public void Execute()
         {
+            if (CollisionData.E2IsStatic || CollisionData.Entity2?.Physics == null || CollisionData.Entity2.Physics.IsStatic)
+            {
+                Session.Instance.VoxelCollisionPhysicsPool.Return(this);
+                return;
+            }
             Vector3 velAtPoint;
                 var point = CollisionData.CollisionCorrection2;
                 CollisionData.Entity2.Physics.GetVelocityAtPointLocal(ref point, out velAtPoint);

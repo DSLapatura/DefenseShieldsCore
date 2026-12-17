@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 
 namespace DefenseShields
 {
@@ -57,6 +57,7 @@ namespace DefenseShields
             Session.Instance.Fit.Visible = ShowReSizeCheckBoxs;
             Session.Instance.SphereFit.Visible = ShowReSizeCheckBoxs;
             Session.Instance.FortifyShield.Visible = ShowReSizeCheckBoxs;
+            Session.Instance.FortifyShield.Enabled = block => block?.GameLogic?.GetAs<DefenseShieldsBlock>()?.shieldLogic?.Effects.FortifyAvailable == true;
         }
 
         internal static bool ShowOffSetSlider(IMyTerminalBlock block)
@@ -68,7 +69,7 @@ namespace DefenseShields
         internal static bool ShowSizeSlider(IMyTerminalBlock block)
         {
             var comp = block?.GameLogic?.GetAs<DefenseShieldsBlock>()?.shieldLogic;
-            var station = comp != null && comp.IsStatic && comp.ShieldMode == DefenseShields.ShieldType.Station;
+            var station = comp != null && comp.ManualProjectionDimensions && comp.ShieldMode == DefenseShields.ShieldType.Station;
             return station;
         }
 
@@ -147,7 +148,7 @@ namespace DefenseShields
         internal static void SetFortify(IMyTerminalBlock block, bool newValue)
         {
             var comp = block?.GameLogic?.GetAs<DefenseShieldsBlock>()?.shieldLogic;
-            if (comp == null) return;
+            if (comp == null || newValue && !comp.Effects.FortifyAvailable) return;
             comp.DsSet.Settings.FortifyShield = newValue;
             comp.FitChanged = true;
             comp.SettingsUpdated = true;
@@ -163,7 +164,7 @@ namespace DefenseShields
         internal static void SetWidth(IMyTerminalBlock block, float newValue)
         {
             var comp = block?.GameLogic?.GetAs<DefenseShieldsBlock>()?.shieldLogic;
-            if (comp == null) return;
+            if (comp == null || !comp.ManualProjectionDimensions) return;
             comp.DsSet.Settings.Width = newValue;
             comp.UpdateDimensions = true;
             comp.SettingsUpdated = true;
@@ -180,7 +181,7 @@ namespace DefenseShields
         internal static void SetHeight(IMyTerminalBlock block, float newValue)
         {
             var comp = block?.GameLogic?.GetAs<DefenseShieldsBlock>()?.shieldLogic;
-            if (comp == null) return;
+            if (comp == null || !comp.ManualProjectionDimensions) return;
             comp.DsSet.Settings.Height = newValue;
             comp.UpdateDimensions = true;
             comp.SettingsUpdated = true;
@@ -197,7 +198,7 @@ namespace DefenseShields
         internal static void SetDepth(IMyTerminalBlock block, float newValue)
         {
             var comp = block?.GameLogic?.GetAs<DefenseShieldsBlock>()?.shieldLogic;
-            if (comp == null) return;
+            if (comp == null || !comp.ManualProjectionDimensions) return;
             comp.DsSet.Settings.Depth = newValue;
             comp.UpdateDimensions = true;
             comp.SettingsUpdated = true;
@@ -478,7 +479,7 @@ namespace DefenseShields
         private static bool ShowReSizeCheckBoxs(IMyTerminalBlock block)
         {
             var comp = block?.GameLogic?.GetAs<DefenseShieldsBlock>()?.shieldLogic;
-            var notStation = comp != null && !comp.Shield.CubeGrid.IsStatic;
+            var notStation = comp != null && comp.GridIsMobile;
             return notStation;
         }
 

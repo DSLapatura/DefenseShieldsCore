@@ -1,191 +1,92 @@
-﻿using DefenseShields.Support;
+using DefenseShields.Support;
 using Sandbox.ModAPI;
-using VRage.Utils;
 using VRageMath;
 
 namespace DefenseShields
 {
     public partial class ShieldProjectionCapability
     {
-        #region LosTest
+        private uint _lastLosTick;
+
         private void LosLogic()
         {
-            if (_disableLos)
+            var controller = LinkedController;
+            if (controller == null || ShieldComp?.ActiveProjection != this) return;
+            if (!_isServer)
             {
-                if (!_isServer) return;
-                EmiState.State.Los = true;
-                ShieldComp.CheckEmitters = false;
-                return;
-            }
-
-            var controller = ShieldComp.DefenseShields;
-            var controllerReady = controller != null && controller.Warming && controller.MyCube.IsWorking && !controller.DsState.State.Suspended && controller.DsState.State.ControllerGridAccess;
-            var emitterActive = EmiState.State.ActiveEmitterId == MyCube.EntityId;
-            var controllerLinked = emitterActive && controllerReady;
-            if (!controllerLinked) return;
-
-            if (!_isDedicated)
-            {
-                if (!_updateLosState && (EmiState.State.Los != _wasLosState || controller.LosCheckTick == _tick + 1799 || controller.LosCheckTick == _tick + 1800)) _updateLosState = true;
-                _wasLosState = EmiState.State.Los;
-                if (!_isServer)
-                {
-                    DrawHelper();
-                    return;
-                }
-
                 if (!EmiState.State.Los) DrawHelper();
+                return;
             }
-            if ((ShieldComp.CheckEmitters || TookControl))
-            {
-                CheckShieldLineOfSight();
-            }
-        }
-
-        private void CheckShieldLineOfSight()
-        {
-            //if (!_compact && SubpartRotor.Closed) BlockReset(false);
-            TookControl = false;
-
-            ShieldComp.DefenseShields.ResetShape(false);
-            if (EmitterMode == EmitterType.Station || ShieldComp.SkipLos)
+            if (!_projectionDef.LOSCheck || Session.Enforced.DisableLineOfSight == 1 || ShieldComp.SkipLos)
             {
                 EmiState.State.Los = true;
+                TookControl = false;
                 ShieldComp.CheckEmitters = false;
+                return;
             }
-            else
-            {
-                UpdateLosState();
-                EmiState.State.Los = _blocksLos.Count <= 1950;
-
-                if (!EmiState.State.Los) ShieldComp.EmitterEvent = true;
-                else LosScaledCloud.Clear();
-
-                ShieldComp.CheckEmitters = false;
-            }
-            if (Session.Enforced.Debug >= 3 && !EmiState.State.Los) Log.Line($"LOS: Mode: {EmitterMode} - blocked verts {_blocksLos.Count.ToString()} - visable verts: {_vertsSighted.Count.ToString()} - LoS: {EmiState.State.Los.ToString()} - EmitterId [{Emitter.EntityId}]");
+            // Projection publishes its source/mode before LOS, allowing the controller to create geometry.
+            if (!controller.Warming || controller.ShieldEnt == null || controller.DsState.State.GridHalfExtents.LengthSquared() <= 0) return;
+            if (!TookControl && !ShieldComp.CheckEmitters && _tick - _lastLosTick < 600) return;
+            if (!UpdateLosState()) return;
+            _lastLosTick = _tick;
+            TookControl = false;
+            ShieldComp.CheckEmitters = false;
+            EmiState.State.Los = _vertsSighted.Count >= 50;
         }
 
-        private void UpdateLosState(bool updateTestSphere = true)
+        private bool UpdateLosState()
         {
-            if (!_isDedicated && _age < 1800)
-                return;
-
+            if (!UpdateUnitSphere()) return false;
             _blocksLos.Clear();
             _vertsSighted.Clear();
-
-            if (updateTestSphere) UpdateUnitSphere();
-            var testDist = 1;// Definition.FieldDist;
-
-            Vector3D testDir = MyCube.PositionComp.WorldMatrixRef.Up;
-
-            testDir.Normalize();
             var testCenter = MyCube.PositionComp.WorldAABB.Center;
-            //var testPos = testCenter + (testDir * testDist);
-            var valid = !MyUtils.IsZero(testCenter) && !MyUtils.IsZero(testDir) && !MyUtils.IsZero(testDist);
-            if (!valid) Log.Line($"invalid Los Init check");
+            if (!testCenter.IsValid()) return false;
             MyAPIGateway.Parallel.For(0, _unitSpherePoints, i =>
             {
-                if (valid)
+                var clear = true;
+                if (ShieldComp.LinkedGrids.IsEmpty)
                 {
-                    var vec = LosScaledCloud[i];
-                    var allClear = true;
-                    foreach (var sub in ShieldComp.LinkedGrids.Keys)
-                    {
-                        var hit = sub.RayCastBlocks(vec, testCenter);
-
-                        if (hit.HasValue && sub.GetCubeBlock(hit.Value) != MyCube.SlimBlock)
-                            allClear = false;
-                    }
-
-                    if (!allClear)
-                        _blocksLos[i] = false;
+                    var hit = MyGrid.RayCastBlocks(LosScaledCloud[i], testCenter);
+                    clear = !hit.HasValue || MyGrid.GetCubeBlock(hit.Value) == MyCube.SlimBlock;
                 }
-                else
-                    _blocksLos[i] = true;
-
+                else foreach (var sub in ShieldComp.LinkedGrids.Keys)
+                {
+                    var hit = sub.RayCastBlocks(LosScaledCloud[i], testCenter);
+                    if (hit.HasValue && sub.GetCubeBlock(hit.Value) != MyCube.SlimBlock) { clear = false; break; }
+                }
+                if (!clear) _blocksLos[i] = false;
             });
-            for (int i = 0; i < _unitSpherePoints; i++) if (!_blocksLos.ContainsKey(i)) _vertsSighted.Add(i);
+            for (var i = 0; i < _unitSpherePoints; i++) if (!_blocksLos.ContainsKey(i)) _vertsSighted.Add(i);
+            return true;
+        }
+
+        private bool UpdateUnitSphere()
+        {
+            var controller = LinkedController;
+            if (controller?.ShieldEnt == null || Session.Instance.LosPointSphere == null) return false;
+            var points = Session.Instance.LosPointSphere;
+            var radius = controller.DsState.State.GridHalfExtents.Length() + 20;
+            var sphere = new BoundingSphereD(controller.MyGridCenter, radius);
+            LosScaledCloud.Clear();
+            UtilsStatic.UnitSphereTranslateScaleList(_unitSpherePoints, ref points, ref LosScaledCloud, ref sphere, controller.ShieldEnt, false, MyGrid);
+            return LosScaledCloud.Count >= _unitSpherePoints;
         }
 
         private void DrawHelper()
         {
-            if (_age < 1800)
-                return;
-
-            if (Vector3D.DistanceSquared(MyAPIGateway.Session.Player.Character.PositionComp.WorldAABB.Center, Emitter.PositionComp.WorldAABB.Center) < 2250000)
+            var player = MyAPIGateway.Session?.Player;
+            if (_isDedicated || player?.Character == null || LinkedController?.ShieldEnt == null) return;
+            if (Vector3D.DistanceSquared(player.Character.GetPosition(), Emitter.GetPosition()) > 2250000) return;
+            if (_count == 0 || _updateLosState)
             {
-                var controller = ShieldComp.DefenseShields;
-
-                var needsUpdate = controller.GridIsMobile && (ShieldComp.GridIsMoving || _updateLosState);
-
-                var blockCam = controller.ShieldEnt.PositionComp.WorldVolume;
-                if (MyAPIGateway.Session.Camera.IsInFrustum(ref blockCam))
-                {
-
-                    if (_lCount % 2 == 1)
-                    {
-                        if (_count == 59 && needsUpdate)
-                        {
-                            UpdateLosState(_updateLosState);
-                            _updateLosState = false;
-                        }
-                        else if (needsUpdate) UpdateUnitSphere();
-                    }
-                    else
-                    {
-                        if (needsUpdate) UpdateUnitSphere();
-                        foreach (var blocking in _blocksLos.Keys)
-                        {
-                            var blockedPos = LosScaledCloud[blocking];
-                            DsDebugDraw.DrawLosBlocked(blockedPos, MyGrid.PositionComp.LocalMatrixRef, blockCam.Radius / 25);
-                        }
-                    }
-
-                    foreach (var clear in _vertsSighted)
-                    {
-                        var blockedPos = LosScaledCloud[clear];
-                        DsDebugDraw.DrawLosClear(blockedPos, MyGrid.PositionComp.LocalMatrixRef, blockCam.Radius / 25);
-                    }
-
-                    var blocked = _blocksLos.Count;
-                    var needed = -50 + _vertsSighted.Count;
-                    if (_count == 0) BroadCastLosMessage(blocked, needed, controller);
-                }
+                if (!UpdateLosState()) return;
+                _updateLosState = false;
+                MyAPIGateway.Utilities.ShowNotification($"Projection LOS: {_vertsSighted.Count}/2000 clear; at least 50 required", 1000, "Red");
             }
+            foreach (var clear in _vertsSighted)
+                DsDebugDraw.DrawLosClear(LosScaledCloud[clear], MyGrid.PositionComp.LocalMatrixRef, LinkedController.BoundingRange / 25);
+            if (_lCount % 2 == 0) foreach (var blocked in _blocksLos.Keys)
+                DsDebugDraw.DrawLosBlocked(LosScaledCloud[blocked], MyGrid.PositionComp.LocalMatrixRef, LinkedController.BoundingRange / 25);
         }
-
-        private void UpdateUnitSphere()
-        {
-            var losPointSphere = Session.Instance.LosPointSphere;
-            LosScaledCloud.Clear();
-            var checkSphere = new BoundingSphereD(ShieldComp.DefenseShields.MyGridCenter, ShieldComp.DefenseShields.DsState.State.GridHalfExtents.Length() + 20);
-            UtilsStatic.UnitSphereTranslateScaleList(_unitSpherePoints, ref losPointSphere, ref LosScaledCloud, ref checkSphere, ShieldComp.DefenseShields.ShieldEnt, false, MyGrid);
-        }
-
-        private void BroadCastLosMessage(int blocked, int needed, DefenseShields controller)
-        {
-            var sphere = new BoundingSphereD(Emitter.PositionComp.WorldAABB.Center, 1500);
-            var sendMessage = false;
-            foreach (var player in Session.Instance.Players.Values)
-            {
-                if (player.IdentityId != MyAPIGateway.Session.Player.IdentityId) continue;
-                if (!sphere.Intersects(player.Character.WorldVolume)) continue;
-                sendMessage = true;
-                break;
-            }
-
-            if (sendMessage)
-            {
-                var sighted = _vertsSighted.Count;
-                if (needed > 0) needed = 0;
-
-                MyAPIGateway.Utilities.ShowNotification("The shield emitter DOES NOT have a CLEAR ENOUGH LINE OF SIGHT to the shield, SHUTTING DOWN.", 960, "Red");
-                MyAPIGateway.Utilities.ShowNotification($"Green means clear line of sight, Flashing Orange means blocked | Blocked: {blocked} | Clear: {sighted} | Needed (Approximate): {needed}", 960, "Red");
-                if (needed == 0 && controller.LosCheckTick != uint.MaxValue) MyAPIGateway.Utilities.ShowNotification($"Needed is only an approximation, if shield does not start in 30 seconds or is unstable, then it is not clear.", 960, "White");
-                else if (needed == 0 && _lCount % 2 == 1) MyAPIGateway.Utilities.ShowNotification($"Shield is still not clear!", 960, "White");
-            }
-        }
-        #endregion
     }
 }

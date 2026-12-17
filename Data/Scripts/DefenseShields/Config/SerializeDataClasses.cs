@@ -20,6 +20,8 @@
     [ProtoInclude(13, typeof(DataEmitterState))]
     [ProtoInclude(14, typeof(DataShieldHit))]
     [ProtoInclude(15, typeof(DataEnforce))]
+    [ProtoInclude(16, typeof(DataSupportSettings))]
+    [ProtoInclude(17, typeof(DataSupportState))]
 
     [ProtoContract]
     public abstract class PacketBase
@@ -101,6 +103,11 @@
         {
             if (Entity?.GameLogic == null) return false;
             var logic = Entity.GameLogic.GetAs<DefenseShieldsBlock>()?.shieldLogic;
+            if (isServer)
+            {
+                var identity = MyAPIGateway.Players.TryGetIdentityId(SenderId);
+                if (identity == 0 || logic?.Shield == null || !logic.Shield.HasPlayerAccess(identity)) return false;
+            }
             logic?.UpdateSettings(Settings);
             return isServer;
         }
@@ -125,11 +132,11 @@
             if (!isServer)
             {
                 if (Entity?.GameLogic == null) return false;
-                var logic = Entity.GameLogic.GetAs<Modulators>();
+                var logic = Entity.GameLogic.GetAs<ShieldSupportBlock>()?.GetCapability<ShieldDamageModulationCapability>();
                 logic?.UpdateState(State);
                 return false;
             }
-            return true;
+            return false;
         }
     }
 
@@ -150,9 +157,9 @@
         public override bool Received(bool isServer)
         {
             if (Entity?.GameLogic == null) return false;
-            var logic = Entity.GameLogic.GetAs<Modulators>();
-            logic?.UpdateSettings(Settings);
-            return isServer;
+            var logic = Entity.GameLogic.GetAs<ShieldSupportBlock>()?.GetCapability<ShieldDamageModulationCapability>();
+            logic?.UpdateSettings(Settings, isServer ? SenderId : 0);
+            return false; // The server sends the normalized settings, never the unvalidated input packet.
         }
     }
 
@@ -276,8 +283,8 @@
             {
                 if (Entity?.GameLogic == null) return false;
 
-                var logic = Entity.GameLogic.GetAs<ShieldSupportBlock>()?.Capabilities.Find(x => x is ShieldEnhancementCapability);
-                (logic as ShieldEnhancementCapability)?.UpdateState(State);
+                var logic = Entity.GameLogic.GetAs<ShieldSupportBlock>()?.GetCapability<ShieldEnhancementCapability>();
+                logic?.UpdateState(State);
                 return false;
             }
             return true;

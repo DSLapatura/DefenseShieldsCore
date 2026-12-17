@@ -1,4 +1,4 @@
-﻿
+
 namespace DefenseShields
 {
     using Support;
@@ -72,6 +72,11 @@ namespace DefenseShields
 
             if (_resetEntity || ShieldComp == null) 
                 ResetEntity();
+
+            IsStatic = MyGrid.IsStatic;
+            RefreshAuthenticationContext();
+            RefreshProjectionContext();
+            RefreshSupportCapabilities();
 
             if (!_firstSync && _readyToSync) 
                 SaveAndSendAll();
@@ -149,9 +154,6 @@ namespace DefenseShields
 
                 if (UpdateDimensions) 
                     RefreshDimensions();
-
-                GetModulationInfo();
-                GetEnhancernInfo();
 
                 if (_tick >= LosCheckTick) 
                     LosCheck();
@@ -272,6 +274,7 @@ namespace DefenseShields
 
         private void OfflineShield(bool clear, bool resetShape, bool keepCharge = false)
         {
+            RemoveIntegrityProtection();
             DefaultShieldState(clear, keepCharge, resetShape);
 
             if (_isServer)
@@ -410,18 +413,13 @@ namespace DefenseShields
 
         private bool Suspended()
         {
-            var primeMode = ShieldMode == ShieldType.Station && IsStatic && ShieldComp.StationEmitter == null;
-            var betaMode = ShieldMode != ShieldType.Station && !IsStatic && ShieldComp.ShipEmitter == null;
-
-
-            var notStation = ShieldMode != ShieldType.Station && IsStatic;
-            var notShip = ShieldMode == ShieldType.Station && !IsStatic;
+            var missingProjection = ShieldComp.ActiveProjection == null;
             var unKnown = ShieldMode == ShieldType.Unknown;
             var wrongOwner = !DsState.State.ControllerGridAccess;
             var nullShield = ShieldComp.DefenseShields == null;
             var myShield = ShieldComp.DefenseShields == this;
-            var wrongRole = notStation || notShip || unKnown;
-            if (!nullShield && !myShield || !MyCube.IsFunctional || primeMode || betaMode || wrongOwner || wrongRole)
+            var wrongRole = missingProjection || unKnown;
+            if (!nullShield && !myShield || !MyCube.IsFunctional || wrongOwner || wrongRole)
             {
 
                 if (!DsState.State.Suspended) {
@@ -572,6 +570,17 @@ namespace DefenseShields
         {
             if (newSettings.MId > DsSet.Settings.MId)
             {
+                if (_isServer)
+                {
+                    newSettings.StationDimensionsInitialized = DsSet.Settings.StationDimensionsInitialized;
+                    if (!Effects.GetModifiedBoolean(DS_Structure.SwitchParameter.AllowFortify, _def?.Configurations?.AllowFortify ?? true)) newSettings.FortifyShield = false;
+                    if (!ManualProjectionDimensions)
+                    {
+                        newSettings.Width = DsSet.Settings.Width;
+                        newSettings.Height = DsSet.Settings.Height;
+                        newSettings.Depth = DsSet.Settings.Depth;
+                    }
+                }
                 if (!_isServer)
                 {
                     if (MyGrid != null && Session.Enforced.Debug == 3) 
@@ -581,7 +590,8 @@ namespace DefenseShields
                         _clientAltered = true;
                 }
 
-                var newShape = newSettings.Fit != DsSet.Settings.Fit || newSettings.FortifyShield != DsSet.Settings.FortifyShield ;
+                var newShape = newSettings.Fit != DsSet.Settings.Fit || newSettings.SphereFit != DsSet.Settings.SphereFit ||
+                    newSettings.FortifyShield != DsSet.Settings.FortifyShield;
 
                 DsSet.Settings = newSettings;
                 SettingsUpdated = true;
@@ -599,6 +609,8 @@ namespace DefenseShields
                 if (!_isServer)
                 {
                     ClientInitPacket = true;
+                    if (!(newState.Effects ?? new ResolvedShieldEffects()).SameGeometry(Effects))
+                        FitChanged = _shapeEvent = _updateMobileShape = UpdateDimensions = true;
                     if (Session.Enforced.Debug == 3) Log.Line($"[Shield Update]: On:{newState.Online} - Suspend:{newState.Suspended} - Sleep:{newState.Sleeping} - ClientOn:{_clientOn} - SId:{MyCube.EntityId} - Name:{MyGrid.DebugName}");
                     if (!newState.EllipsoidAdjust.Equals(DsState.State.EllipsoidAdjust) || !newState.ShieldFudge.Equals(DsState.State.ShieldFudge) || !newState.GridHalfExtents.Equals(DsState.State.GridHalfExtents))
                     {

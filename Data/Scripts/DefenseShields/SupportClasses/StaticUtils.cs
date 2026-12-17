@@ -251,7 +251,7 @@ namespace DefenseShields.Support
                 var v = new Vector3D(x, y, z);
 
                 if (transformAndScale) v = Vector3D.Transform(Vector3D.Normalize(v), unscaledPosWorldMatrix);
-                if (debug) DsDebugDraw.DrawX(v, sPosComp.LocalMatrix, 0.5);
+                if (debug) DsDebugDraw.DrawX(v, sPosComp.LocalMatrixRef, 0.5);
                 physicsArray[i] = v;
             }
         }
@@ -281,7 +281,7 @@ namespace DefenseShields.Support
 
                 if (translateAndScale) physicsArray[i] = v += center;
                 else physicsArray[i] = v;
-                if (debug) DsDebugDraw.DrawX(v, sPosComp.LocalMatrix, 0.5);
+                if (debug) DsDebugDraw.DrawX(v, sPosComp.LocalMatrixRef, 0.5);
             }
         }
 
@@ -316,7 +316,7 @@ namespace DefenseShields.Support
             {
                 var v = physicsArray[i];
                 scaledCloudArray[i] = v = center + (radius * v);
-                if (debug) DsDebugDraw.DrawX(v, sPosComp.LocalMatrix, 0.5);
+                if (debug) DsDebugDraw.DrawX(v, sPosComp.LocalMatrixRef, 0.5);
             }
         }
 
@@ -585,9 +585,9 @@ namespace DefenseShields.Support
 
         public static double CreateNormalFit(MyCubeBlock shield, Vector3D gridHalfExtents, List<IMySlimBlock> fitblocks, Vector3D[] fitPoints)
         {
+            var subGrids = new List<IMyCubeGrid>();
+            MyAPIGateway.GridGroups.GetGroup(shield.CubeGrid, GridLinkTypeEnum.Mechanical, subGrids);
 
-            var subGrids = MyAPIGateway.GridGroups.GetGroup(shield.CubeGrid, GridLinkTypeEnum.Mechanical);
-            
             foreach (var grid in subGrids) {
                 if (grid.MarkedForClose)
                     continue;
@@ -675,8 +675,9 @@ namespace DefenseShields.Support
 
         public static double CreateExtendedFit(MyCubeBlock shield, Vector3D gridHalfExtents, List<IMySlimBlock> fitblocks, Vector3D[] fitPoints)
         {
-            var subGrids = MyAPIGateway.GridGroups.GetGroup(shield.CubeGrid, GridLinkTypeEnum.Mechanical);
-            
+            var subGrids = new List<IMyCubeGrid>();
+            MyAPIGateway.GridGroups.GetGroup(shield.CubeGrid, GridLinkTypeEnum.Mechanical, subGrids);
+
             foreach (var grid in subGrids) {
                 if (grid.MarkedForClose)
                     continue;
@@ -744,7 +745,9 @@ namespace DefenseShields.Support
 
         public static int BlockCount(IMyCubeBlock shield)
         {
-            var subGrids = MyAPIGateway.GridGroups.GetGroup(shield.CubeGrid, GridLinkTypeEnum.Mechanical);
+            var subGrids = new List<IMyCubeGrid>();
+            MyAPIGateway.GridGroups.GetGroup(shield.CubeGrid, GridLinkTypeEnum.Mechanical, subGrids);
+
             var blockCnt = 0;
             foreach (var grid in subGrids)
             {

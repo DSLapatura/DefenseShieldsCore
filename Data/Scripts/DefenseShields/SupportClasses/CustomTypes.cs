@@ -372,6 +372,7 @@ namespace DefenseShields.Support
     public class MyProtectors
     {
         public readonly ConcurrentDictionary<DefenseShields, byte> Shields = new ConcurrentDictionary<DefenseShields, byte>();
+        public readonly ConcurrentDictionary<DefenseShields, byte> IntegrityShields = new ConcurrentDictionary<DefenseShields, byte>();
         public int RefreshSlot;
         public uint CreationTick;
         public uint BlockingTick;
@@ -382,6 +383,9 @@ namespace DefenseShields.Support
 
         public void Init(int refreshSlot, uint creationTick)
         {
+            Shields.Clear(); IntegrityShields.Clear();
+            BlockingShield = IntegrityShield = null;
+            BlockingTick = 0; LastAttackerWasInside = false; IgnoreAttackerId = -1;
             RefreshSlot = refreshSlot;
             CreationTick = creationTick;
         }

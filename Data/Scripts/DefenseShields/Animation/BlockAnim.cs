@@ -49,8 +49,6 @@ namespace DefenseShields
 
         public void BlockReset(bool clearAnimation)
         {
-            if (!Block.IsWorking) return;
-
             if (!_compact && SubpartRotor == null)
             {
                 Block.TryGetSubpart(AnimSubpartName, out SubpartRotor);
@@ -58,8 +56,7 @@ namespace DefenseShields
             }
             else if (!_compact)
             {
-                if (SubpartRotor.Closed) SubpartRotor.Subparts.Clear();
-                Block.TryGetSubpart(AnimSubpartName, out SubpartRotor);
+                if (SubpartRotor.Closed && !Block.TryGetSubpart(AnimSubpartName, out SubpartRotor)) return;
             }
 
             if (clearAnimation)
@@ -85,9 +82,10 @@ namespace DefenseShields
         public void BlockMoveAnimation()
         {
             if (!BlockAnimationActive) return;
-            if (MyAPIGateway.Utilities.IsDedicated || !UtilsStatic.DistanceCheck(Block, 1000)) return;
+            if (MyAPIGateway.Utilities.IsDedicated || MyAPIGateway.Session?.Player?.Character == null || !UtilsStatic.DistanceCheck(Block, 1000)) return;
             var blockCam = Block.PositionComp.WorldVolume;
             if (!MyAPIGateway.Session.Camera.IsInFrustum(ref blockCam)) return;
+            _count = (_count + 1) % 60;
 
             if (_compact)
             {
@@ -100,9 +98,10 @@ namespace DefenseShields
 
             if (!Block.NeedsWorldMatrix) Block.NeedsWorldMatrix = true;
 
-            if (SubpartRotor.Closed) BlockReset(false);
+            if (SubpartRotor == null || SubpartRotor.Closed) BlockReset(false);
+            if (SubpartRotor == null || SubpartRotor.Closed) return;
 
-            int translationTimeMax = AnimationDef?.SubpartAnimMoveTime ?? 600;
+            int translationTimeMax = System.Math.Max(2, AnimationDef?.SubpartAnimMoveTime ?? 600);
             float rotationSpeed = AnimationDef?.SubpartAnimRotationSpeed ?? 0.025f;
 
             RotationTime -= 1;

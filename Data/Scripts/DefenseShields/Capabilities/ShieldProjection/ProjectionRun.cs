@@ -1,180 +1,115 @@
-﻿using VRage.Utils;
+using System;
+using DefenseShields.Support;
+using Sandbox.ModAPI;
+using VRage.ModAPI;
 
 namespace DefenseShields
 {
-    using System;
-    using Support;
-    using Sandbox.Common.ObjectBuilders;
-    using Sandbox.Game.Entities;
-    using Sandbox.ModAPI;
-    using VRage.Game.Components;
-    using VRage.ModAPI;
-    using VRage.ObjectBuilders;
-
     public partial class ShieldProjectionCapability
     {
-        IMyEntity Entity => blockComp?.Entity;
         public override void Init(DS_Structure.ShieldSupportBlockDefinition definition)
         {
             base.Init(definition);
-
-            if (definition.Projection == null) return;
             _projectionDef = definition.Projection;
-            if (!ContainerInited)
-            {
-                PowerPreInit();
-                UpdateBeforeNextFrame = true;
-                if (!MyAPIGateway.Utilities.IsDedicated) blockComp.NeedsUpdate |= MyEntityUpdateEnum.EACH_FRAME;
-                else blockComp.NeedsUpdate |= MyEntityUpdateEnum.EACH_10TH_FRAME;
-                Emitter = (IMyUpgradeModule)Entity;
-                ContainerInited = true;
-                if (Session.Enforced.Debug == 3) Log.Line($"ContainerInited: EmitterId [{Emitter.EntityId}]");
-            }
-
+            Emitter = Block;
+            _isServer = MyAPIGateway.Multiplayer.IsServer;
+            _isDedicated = MyAPIGateway.Utilities.IsDedicated;
+            Sink = blockComp.EnsurePowerSink(definition.RequiredPowerMW);
             StorageSetup();
+            blockComp.NeedsUpdate |= _isDedicated ? MyEntityUpdateEnum.EACH_10TH_FRAME : MyEntityUpdateEnum.EACH_FRAME;
+            UpdateBeforeNextFrame = true;
         }
 
-        public override bool IsSerialized()
-        {
-            if (MyAPIGateway.Multiplayer.IsServer)
-            {
-                if (Emitter.Storage != null) EmiState.SaveState();
-            }
-            return false;
-        }
-
-        private bool _addedToScene;
         public override void OnAddedToScene()
         {
+            if (_addedToScene) return;
             base.OnAddedToScene();
+            _removed = false;
             _addedToScene = true;
-            MyGrid = (MyCubeGrid)Emitter.CubeGrid;
-            MyCube = Emitter as MyCubeBlock;
-            if (MyCube != null) MyCube.NeedsWorldMatrix = true;
-            SetEmitterType();
             RegisterEvents();
-            if (Session.Enforced.Debug == 3) Log.Line($"OnAddedToScene: {EmitterMode} - EmitterId [{Emitter.EntityId}]");
-
+            ControllerLink();
         }
 
         public override void UpdateOnceBeforeFrame()
         {
-            base.UpdateOnceBeforeFrame();
-            if (!_bInit) BeforeInit();
-            else if (_bCount < SyncCount * _bTime)
+            if (!_addedToScene && Emitter.InScene) OnAddedToScene();
+            if (Session.Instance == null || MyGrid?.Physics == null)
             {
                 UpdateBeforeNextFrame = true;
-                if (ShieldComp?.DefenseShields?.MyGrid == MyGrid) _bCount++;
+                return;
             }
-            else _readyToSync = true;
-
+            _bInit = true;
+            Sink?.Update();
+            UpdateProjection();
         }
 
-        public override void UpdateBeforeSimulation()
+        public override void UpdateBeforeSimulation() { if (!_isDedicated) UpdateProjection(); }
+        public override void UpdateBeforeSimulation10() { if (_isDedicated) UpdateProjection(); }
+
+        private void UpdateProjection()
         {
+            if (_removed || !_bInit || Session.Instance == null) return;
             try
             {
-                base.UpdateBeforeSimulation();
                 _tick = Session.Instance.Tick;
-                _tick60 = _tick % 60 == 0;
-                var wait = _isServer && !_tick60 && EmiState.State.Backup;
-                MyGrid = MyCube.CubeGrid;
-                if (wait || MyGrid?.Physics == null) return;
-
-                IsStatic = MyGrid.IsStatic;
-                Timing();
-                if (ControllerLink())
+                _count = (int)(_tick % 60);
+                _lCount = (int)(_tick / 60 % 10);
+                var available = ControllerLink();
+                RefreshSelection(ShieldComp);
+                if (!_isServer)
                 {
-                    Animation.BlockAnimationActive = true;
-                }
-                else
-                {
-                    Animation.BlockAnimationActive = false;
+                    if (ShieldComp?.ActiveProjection == this && !EmiState.State.Los) LosLogic();
+                    UpdateAnimation();
                     return;
                 }
 
-                if (!_isDedicated && UtilsStatic.DistanceCheck(Emitter, 1000, EmiState.State.BoundingRange))
+                var state = EmiState.State;
+                var link = Linked;
+                var backup = available && ShieldComp.ActiveProjection != this;
+                var activeId = available && !backup ? Emitter.EntityId : 0;
+                var changed = state.Link != link || state.Backup != backup || state.Suspend == available ||
+                    state.Compatible != (_resolvedMode >= 0) || state.Mode != _resolvedMode || state.ActiveEmitterId != activeId;
+                state.Link = link;
+                state.Backup = backup;
+                state.Suspend = !available;
+                state.Compatible = _resolvedMode >= 0;
+                state.Mode = _resolvedMode;
+                state.ActiveEmitterId = activeId;
+                var oldLos = state.Los;
+                if (activeId != 0)
                 {
-                    var blockCam = MyCube.PositionComp.WorldVolume;
-                    if (MyAPIGateway.Session.Camera.IsInFrustum(ref blockCam)) UpdateEmissiveColor();
+                    LosLogic();
+                    PublishSelection(ShieldComp, this);
                 }
+                changed |= oldLos != state.Los;
+                if (changed || !_firstSync || _tick % 180 == 0) NeedUpdate();
+                UpdateAnimation();
+                if (!_isDedicated && _count == 29) TerminalRefresh();
             }
-            catch (Exception ex) { Log.Line($"Exception in UpdateBeforeSimulation: {ex}"); }
+            catch (Exception ex) { Log.Line($"Exception in Projection update: {ex}"); }
         }
 
-        public override void UpdateBeforeSimulation10()
+        public override bool IsSerialized()
         {
-            try
-            {
-                base.UpdateBeforeSimulation10();
-                if (_count++ == 5) _count = 0;
-                var wait = _isServer && _count != 0 && EmiState.State.Backup;
-
-                MyGrid = MyCube.CubeGrid;
-                if (wait || MyGrid?.Physics == null) return;
-                IsStatic = MyGrid.IsStatic;
-
-                ControllerLink();
-            }
-            catch (Exception ex) { Log.Line($"Exception in UpdateBeforeSimulation10: {ex}"); }
+            if (_isServer && Emitter != null) EmiState?.SaveState(true);
+            return false;
         }
 
         public override void OnRemovedFromScene()
         {
-            base.OnRemovedFromScene();
-            if (Session.Enforced.Debug == 3) Log.Line($"OnRemovedFromScene: {EmitterMode} - EmitterId [{Emitter.EntityId}]");
-            if (ShieldComp?.StationEmitter == this) ShieldComp.StationEmitter = null;
-            if (ShieldComp?.ShipEmitter == this) ShieldComp.ShipEmitter = null;
+            _removed = true;
+            _addedToScene = false;
+            if (Animation != null) Animation.BlockAnimationActive = false;
             RegisterEvents(false);
-        }
-
-        public override void OnBeforeRemovedFromContainer()
-        {
-            base.OnBeforeRemovedFromContainer();
-            if (Entity.InScene) OnRemovedFromScene();
+            base.OnRemovedFromScene();
         }
 
         public override void Close()
         {
+            OnRemovedFromScene();
             base.Close();
-            if (Session.Enforced.Debug == 3) Log.Line($"Close: {EmitterMode} - EmitterId [{Entity.EntityId}]");
-            //if (Session.Instance.Emitters.Contains(this)) Session.Instance.Emitters.Remove(this);
-
-            if (ShieldComp?.StationEmitter == this)
-            {
-                if ((int)EmitterMode == ShieldComp.EmitterMode)
-                {
-                    ShieldComp.EmitterLos = false;
-                    ShieldComp.EmitterEvent = true;
-                }
-                ShieldComp.StationEmitter = null;
-            }
-            else if (ShieldComp?.ShipEmitter == this)
-            {
-                if ((int)EmitterMode == ShieldComp.EmitterMode)
-                {
-                    ShieldComp.EmitterLos = false;
-                    ShieldComp.EmitterEvent = true;
-                }
-                ShieldComp.ShipEmitter = null;
-            }
-            ShieldComp = null;
-            if (Sink != null)
-            {
-                ResourceInfo = new MyResourceSinkInfo
-                {
-                    ResourceTypeId = _gId,
-                    MaxRequiredInput = 0f,
-                    RequiredInputFunc = null
-                };
-                Sink.Init(MyStringHash.GetOrCompute("Utility"), ResourceInfo);
-                Sink = null;
-            }
         }
 
-        public override void MarkForClose()
-        {
-            if (Session.Enforced.Debug == 3) Log.Line($"MarkForClose: {EmitterMode} - EmitterId [{Entity.EntityId}]");
-        }
+        public override void MarkForClose() { OnRemovedFromScene(); }
     }
 }

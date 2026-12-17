@@ -26,7 +26,7 @@ namespace DefenseShields
         {
             get
             {
-                return _shield != null && _shield.DsState.State.Online && !_shield.DsState.State.Lowered;
+                return _shield != null && _shield.ExternalBarrierEnabled && _shield.DsState.State.Online && !_shield.DsState.State.Lowered;
             }
         }
 

@@ -237,7 +237,15 @@ namespace DefenseShields
                 }
 
                 Session.Instance.CreateControllerElements(Shield);
+                var savedMode = DsState.State.Mode;
                 SetShieldType(false);
+                if (_isServer && ShieldMode == ShieldType.Station && !DsSet.Settings.StationDimensionsInitialized)
+                {
+                    // Existing stationary saves already contain their manual dimensions.
+                    if (savedMode != 0) InitializeStationDimensions();
+                    DsSet.Settings.StationDimensionsInitialized = true;
+                    SettingsUpdated = SettingsChangeRequest = true;
+                }
                 if (!Session.Instance.DsAction)
                 {
                     Session.AppendConditionToAction<IMyUpgradeModule>((a) => Session.Instance.DsActions.Contains(a.Id), (a, b) => b.GameLogic.GetAs<DefenseShieldsBlock>()?.shieldLogic != null && Session.Instance.DsActions.Contains(a.Id));

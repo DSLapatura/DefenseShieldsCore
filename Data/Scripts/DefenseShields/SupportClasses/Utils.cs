@@ -1,4 +1,4 @@
-﻿using VRage.Collections;
+using VRage.Collections;
 using VRage.Library.Threading;
 
 namespace DefenseShields.Support
@@ -425,93 +425,6 @@ namespace DefenseShields.Support
             return boundingSphereD;
         }
     */
-    }
-
-    public class RunningAverageCalculator
-    {
-        private readonly int _maxEntries;
-        private readonly Queue<float> _leftValues = new Queue<float>();
-        private readonly Queue<float> _rightValues = new Queue<float>();
-        private float _leftSum = 0;
-        private float _rightSum = 0;
-        private float _minValue = float.MaxValue;
-        private float _maxValue = float.MinValue;
-
-        public RunningAverageCalculator(int maxEntries)
-        {
-            _maxEntries = maxEntries;
-        }
-
-        public void UpdateAverage(float value1, float value2, bool rapidExpunge = false)
-        {
-            _minValue = Math.Min(Math.Min(value1, value2), _minValue);
-            _maxValue = Math.Max(Math.Max(value1, value2), _maxValue);
-
-            _leftSum += value1;
-            _rightSum += value2;
-            _leftValues.Enqueue(value1);
-            _rightValues.Enqueue(value2);
-
-            var max = !rapidExpunge ? _maxEntries : _maxEntries / 20;
-            if (_leftValues.Count > max)
-            {
-                float leftDequeued = _leftValues.Dequeue();
-                float rightDequeued = _rightValues.Dequeue();
-                _leftSum -= leftDequeued;
-                _rightSum -= rightDequeued;
-
-                // If min or max was in the dequeued values, recalculate them
-                if (_minValue == leftDequeued || _minValue == rightDequeued || _maxValue == leftDequeued || _maxValue == rightDequeued)
-                {
-                    _minValue = Math.Min(Math.Min(_leftValues.Min(), _rightValues.Min()), _minValue);
-                    _maxValue = Math.Max(Math.Max(_leftValues.Max(), _rightValues.Max()), _maxValue);
-                }
-            }
-        }
-
-        public float GetDifferenceRatio()
-        {
-            if (_leftValues.Count == 0 && _rightValues.Count == 0)
-                return 0;
-
-            float totalSum = _leftSum + _rightSum;
-
-            if (totalSum == 0)
-                return 0;
-
-            float leftContribution = _leftSum / totalSum;
-
-            // If only left values exist, leftContribution will be 1
-            // So, diffRatio will be 2 * 1 - 1 = 1
-            // If only right values exist, leftContribution will be 0
-            // So, diffRatio will be 2 * 0 - 1 = -1
-            // If left and right values are the same, leftContribution will be 0.5
-            // So, diffRatio will be 2 * 0.5 - 1 = 0
-            float diffRatio = 2 * leftContribution - 1;
-
-            return diffRatio;
-        }
-
-        public float GetAverage()
-        {
-            if (_leftValues.Count == 0)
-                return 0;
-
-            float averageLeft = _leftSum / _leftValues.Count;
-            float averageRight = _rightSum / _rightValues.Count;
-
-            return (averageLeft + averageRight) / 2;
-        }
-
-        public void Clear()
-        {
-            _leftValues.Clear();
-            _rightValues.Clear();
-            _leftSum = 0;
-            _rightSum = 0;
-            _minValue = 0;
-            _maxValue = 0;
-        }
     }
 
     internal class RunningAverage

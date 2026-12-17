@@ -1,318 +1,107 @@
-﻿using DefenseShields.Support;
 using Sandbox.ModAPI;
 
 namespace DefenseShields
 {
     public partial class ShieldProjectionCapability
     {
-        #region Status
-        private bool ControllerLink()
+        protected override bool CheckControllerLink()
         {
-            if (ShieldComp?.DefenseShields?.MyGrid != MyGrid) MyGrid.Components.TryGet(out ShieldComp);
-
-            if (!_isServer)
-            {
-                var link = ClientEmitterReady();
-                if (!link && !_blockReset) BlockReset(true);
-
-                return link;
-            }
-
-            if (!_firstSync && _readyToSync) SaveAndSendAll();
-
-            var linkWas = EmiState.State.Link;
-            var losWas = EmiState.State.Los;
-            var idWas = EmiState.State.ActiveEmitterId;
-            if (!EmitterReady())
-            {
-                EmiState.State.Link = false;
-
-                if (linkWas || losWas != EmiState.State.Los || idWas != EmiState.State.ActiveEmitterId)
-                {
-                    if (!_isDedicated && !_blockReset) BlockReset(true);
-                    NeedUpdate();
-                }
-                return false;
-            }
-
-            EmiState.State.Link = true;
-
-            if (!linkWas || losWas != EmiState.State.Los || idWas != EmiState.State.ActiveEmitterId) NeedUpdate();
-
-            return true;
+            _resolvedMode = -1;
+            if (_removed || _projectionDef == null || MyGrid == null) return false;
+            if (!TryResolve(_projectionDef.SupportedType, MyGrid.IsStatic, MyGrid.GridSizeEnum, out _resolvedMode)) return false;
+            EmitterMode = _resolvedMode == 0 ? EmitterType.Station : EmitterType.Ship;
+            return MyCube.IsWorking && (Sink == null || Sink.IsPowerAvailable(_gId, _def.RequiredPowerMW));
         }
 
-        private bool EmitterReady()
+        protected override void OnControllerLinkChanged(ShieldGridComponent previousComp, DefenseShields previousController)
         {
-            if (_def == null) return false;
-
-            bool controllerMatch = _def.ControllerSubtypeIds == null || _def.ControllerSubtypeIds.Length < 0;
-            if (!controllerMatch)
+            if (previousComp != ShieldComp && previousComp != null)
             {
-                foreach (var id in _def.ControllerSubtypeIds)
-                {
-                    if ((ShieldComp?.DefenseShields?.Shield?.BlockDefinition.SubtypeId) == id)
-                    {
-                        controllerMatch = true;
-                        break;
-                    }
-                }
+                previousComp.ProjectionSources.Remove(this);
+                previousComp.ProjectionSelectionDirty = true;
+                RefreshSelection(previousComp);
             }
-            if (!controllerMatch) return false;
-
-            if (Suspend() || !BlockWorking())
-                return false;
-
-            return true;
-        }
-
-        private bool ClientEmitterReady()
-        {
-            if (ShieldComp?.DefenseShields == null) return false;
-
-            if (!EmiState.State.Los) LosLogic();
-
-            if (EmiState.State.Los && !_wasLosState)
-            {
-                _wasLosState = EmiState.State.Los;
-                _updateLosState = false;
-                LosScaledCloud.Clear();
-            }
-            return EmiState.State.Link;
-        }
-
-        private bool Suspend()
-        {
-            EmiState.State.ActiveEmitterId = 0;
-            if (!MyCube.IsWorking)
-            {
-                EmiState.State.Suspend = true;
-                if (ShieldComp?.StationEmitter == this) ShieldComp.StationEmitter = null;
-                else if (ShieldComp?.ShipEmitter == this) ShieldComp.ShipEmitter = null;
-                return true;
-            }
-
-            if (ShieldComp == null)
-            {
-                EmiState.State.Suspend = true;
-                return true;
-            }
-
-            var working = MyCube.IsWorking;
-            var stationMode = EmitterMode == EmitterType.Station;
-            var shipMode = EmitterMode != EmitterType.Station;
-            var modes = (IsStatic && stationMode) || (!IsStatic && shipMode);
-            var mySlotNull = (stationMode && ShieldComp.StationEmitter == null) || (shipMode && ShieldComp.ShipEmitter == null);
-            var myComp = (stationMode && ShieldComp.StationEmitter == this) || (shipMode && ShieldComp.ShipEmitter == this);
-
-            var myMode = working && modes;
-            var mySlotOpen = working && mySlotNull;
-            var myShield = myMode && myComp;
-            var iStopped = !working && myComp && modes;
-            if (mySlotOpen)
-            {
-                Session.Instance.BlockTagActive(Emitter);
-                if (stationMode)
-                {
-                    EmiState.State.Backup = false;
-                    ShieldComp.StationEmitter = this;
-                    if (myMode)
-                    {
-                        TookControl = true;
-                        ShieldComp.EmitterMode = (int)EmitterMode;
-                        ShieldComp.EmitterEvent = true;
-                        ShieldComp.EmittersSuspended = false;
-                        EmiState.State.Suspend = false;
-                        myShield = true;
-                        EmiState.State.Backup = false;
-                    }
-                    else EmiState.State.Suspend = true;
-                }
-                else
-                {
-                    EmiState.State.Backup = false;
-                    ShieldComp.ShipEmitter = this;
-
-                    if (myMode)
-                    {
-                        TookControl = true;
-                        ShieldComp.EmitterMode = (int)EmitterMode;
-                        ShieldComp.EmitterEvent = true;
-                        ShieldComp.EmittersSuspended = false;
-                        EmiState.State.Suspend = false;
-                        myShield = true;
-                        EmiState.State.Backup = false;
-                    }
-                    else EmiState.State.Suspend = true;
-                }
-                if (Session.Enforced.Debug >= 3) Log.Line($"mySlotOpen: {Definition.Name} - myMode:{myMode} - MyShield:{myShield} - Mode:{EmitterMode} - Static:{IsStatic} - ELos:{ShieldComp.EmitterLos} - ES:{ShieldComp.EmittersSuspended} - ModeM:{(int)EmitterMode == ShieldComp.EmitterMode} - S:{EmiState.State.Suspend} - EmitterId [{Emitter.EntityId}]");
-            }
-            else if (!myMode)
-            {
-                var compMode = ShieldComp.EmitterMode;
-                if ((!EmiState.State.Suspend && ((compMode == 0 && !IsStatic) || (compMode != 0 && IsStatic))) || (!EmiState.State.Suspend && iStopped))
-                {
-                    ShieldComp.EmittersSuspended = true;
-                    ShieldComp.EmitterLos = false;
-                    ShieldComp.EmitterEvent = true;
-                    if (Session.Enforced.Debug >= 3) Log.Line($"!myMode: {Definition.Name} suspending - Match:{(int)EmitterMode == ShieldComp.EmitterMode} - ELos:{ShieldComp.EmitterLos} - ES:{ShieldComp.EmittersSuspended} - ModeEq:{(int)EmitterMode == ShieldComp?.EmitterMode} - S:{EmiState.State.Suspend} - Static:{IsStatic} - EmitterId [{Emitter.EntityId}]");
-                }
-                else if (!EmiState.State.Suspend)
-                {
-                    if (Session.Enforced.Debug >= 3) Log.Line($"!myMode: {Definition.Name} suspending - Match:{(int)EmitterMode == ShieldComp.EmitterMode} - ELos:{ShieldComp.EmitterLos} - ES:{ShieldComp.EmittersSuspended} - ModeEq:{(int)EmitterMode == ShieldComp?.EmitterMode} - S:{EmiState.State.Suspend} - Static:{IsStatic} - EmitterId [{Emitter.EntityId}]");
-                }
-                EmiState.State.Suspend = true;
-            }
-            if (iStopped)
-            {
-                return EmiState.State.Suspend;
-            }
-
-            if (!myShield)
-            {
-                if (!EmiState.State.Backup)
-                {
-                    Session.Instance.BlockTagBackup(Emitter);
-                    EmiState.State.Backup = true;
-                    if (Session.Enforced.Debug >= 3) Log.Line($"!myShield - !otherMode: {Definition.Name} - isStatic:{IsStatic} - myShield:{myShield} - myMode {myMode} - Mode:{EmitterMode} - CompMode: {ShieldComp.EmitterMode} - ELos:{ShieldComp.EmitterLos} - ES:{ShieldComp.EmittersSuspended} - EmitterId [{Emitter.EntityId}]");
-                }
-                EmiState.State.Suspend = true;
-            }
-
-            if (myShield && EmiState.State.Suspend)
-            {
-                ShieldComp.EmittersSuspended = false;
-                ShieldComp.EmitterEvent = true;
-                EmiState.State.Backup = false;
-                EmiState.State.Suspend = false;
-                if (Session.Enforced.Debug >= 3) Log.Line($"Unsuspend - !otherMode: {Definition.Name} - isStatic:{IsStatic} - myShield:{myShield} - myMode {myMode} - Mode:{EmitterMode} - CompMode: {ShieldComp.EmitterMode} - ELos:{ShieldComp.EmitterLos} - ES:{ShieldComp.EmittersSuspended} - EmitterId [{Emitter.EntityId}]");
-            }
-            else if (EmiState.State.Suspend) return true;
-
-            EmiState.State.Suspend = false;
-            return false;
-        }
-
-        private bool BlockWorking()
-        {
-            EmiState.State.ActiveEmitterId = MyCube.EntityId;
-
-            if (ShieldComp.EmitterMode != (int)EmitterMode) ShieldComp.EmitterMode = (int)EmitterMode;
-            if (ShieldComp.EmittersSuspended) SuspendCollisionDetected();
-
-            LosLogic();
-
-            ShieldComp.EmitterLos = EmiState.State.Los;
-            ShieldComp.ActiveEmitterId = EmiState.State.ActiveEmitterId;
-
-            var comp = ShieldComp;
-            var ds = comp.DefenseShields;
-            var dsNull = ds == null;
-            var shieldWaiting = !dsNull && ds.DsState.State.EmitterLos != EmiState.State.Los;
-            if (shieldWaiting) comp.EmitterEvent = true;
-
-            if (!EmiState.State.Los || dsNull || shieldWaiting || !ds.DsState.State.Online || !(_tick >= ds.ResetEntityTick))
-            {
-                if (!_isDedicated && !_blockReset) BlockReset(true);
-                return false;
-            }
-            return true;
-        }
-
-        private void SuspendCollisionDetected()
-        {
-            ShieldComp.EmitterMode = (int)EmitterMode;
-            ShieldComp.EmittersSuspended = false;
-            ShieldComp.EmitterEvent = true;
+            if (!_removed && ShieldComp != null && !ShieldComp.ProjectionSources.Contains(this))
+                ShieldComp.ProjectionSources.Add(this);
+            if (ShieldComp != null) ShieldComp.ProjectionSelectionDirty = true;
             TookControl = true;
+            _updateLosState = true;
         }
-        #endregion
 
-        #region Block States
+        internal static void RefreshSelection(ShieldGridComponent comp)
+        {
+            if (comp == null || MyAPIGateway.Session == null) return;
+            var tick = Session.Instance?.Tick ?? 0;
+            if (comp.ResolvingProjection || !comp.ProjectionSelectionDirty && comp.ProjectionSelectionTick == tick) return;
+            comp.ResolvingProjection = true;
+            comp.ProjectionSelectionDirty = false;
+            comp.ProjectionSelectionTick = tick;
+            try
+            {
+                ShieldProjectionCapability selected = null;
+                var server = MyAPIGateway.Multiplayer.IsServer;
+                var authoritativeId = comp.DefenseShields?.DsState?.State.ActiveEmitterId ?? 0;
+                foreach (var candidate in comp.ProjectionSources.ToArray())
+                {
+                    if (candidate._removed || !candidate._bInit || !candidate.ControllerLink() || candidate.ShieldComp != comp) continue;
+                    if (!server && candidate.Emitter.EntityId != authoritativeId) continue;
+                    if (selected == null || TakesPrecedence(candidate._projectionDef.ApplyPriority, candidate.Emitter.EntityId,
+                        selected._projectionDef.ApplyPriority, selected.Emitter.EntityId)) selected = candidate;
+                }
+                PublishSelection(comp, selected);
+            }
+            finally { comp.ResolvingProjection = false; }
+        }
+
+        private static void PublishSelection(ShieldGridComponent comp, ShieldProjectionCapability selected)
+        {
+            var sourceChanged = comp.ActiveProjection != selected;
+            var mode = selected?._resolvedMode ?? -1;
+            var physicalStatic = selected?.IsStatic ?? false;
+            var gridSize = selected != null ? (int)selected.SourceGridSize : -1;
+            var contextChanged = sourceChanged || comp.EmitterMode != mode || comp.ProjectionIsStatic != physicalStatic || comp.ProjectionGridSize != gridSize;
+            var los = selected != null && selected.EmiState.State.Los;
+            if (contextChanged || comp.EmitterLos != los) comp.EmitterEvent = true;
+            if (sourceChanged && comp.ActiveProjection?.Animation != null) comp.ActiveProjection.Animation.BlockAnimationActive = false;
+            comp.ActiveProjection = selected;
+            comp.StationEmitter = mode == 0 ? selected : null;
+            comp.ShipEmitter = mode > 0 ? selected : null;
+            comp.EmitterMode = mode;
+            comp.ActiveEmitterId = selected?.Emitter.EntityId ?? 0;
+            comp.EmitterLos = los;
+            comp.EmittersSuspended = selected == null;
+            comp.ProjectionIsStatic = physicalStatic;
+            comp.ProjectionGridSize = gridSize;
+            if (contextChanged)
+            {
+                comp.ProjectionRevision++;
+                comp.CheckEmitters = true;
+                if (selected != null) { selected.TookControl = true; selected._updateLosState = true; }
+            }
+        }
+
         internal void UpdateState(EmitterStateValues newState)
         {
-            if (newState.MId > EmiState.State.MId)
-            {
-                if (Session.Enforced.Debug >= 3) Log.Line($"UpdateState - NewLink:{newState.Link} - OldLink:{EmiState.State.Link} - EmitterId [{Emitter.EntityId}]:\n{EmiState.State}");
-                EmiState.State = newState;
-            }
+            if (!_isServer && newState.MId > EmiState.State.MId) EmiState.State = newState;
         }
 
         private void NeedUpdate()
         {
-            UpdateEmitterType();
-            EmiState.State.Mode = (int)EmitterMode;
-            EmiState.State.BoundingRange = ShieldComp?.DefenseShields?.BoundingRange ?? 0f;
-            EmiState.State.Compatible = (IsStatic && EmitterMode == EmitterType.Station) || (!IsStatic && EmitterMode != EmitterType.Station);
-            EmiState.SaveState();
-            if (Session.Instance.MpActive) EmiState.NetworkUpdate();
+            if (!_isServer) return;
+            _firstSync = true;
+            EmiState.State.BoundingRange = LinkedController?.BoundingRange ?? 0;
+            EmiState.SaveState(true);
+            EmiState.NetworkUpdate();
         }
 
-        private void CheckEmitter(IMyTerminalBlock myTerminalBlock)
+        private void CheckEmitter(IMyTerminalBlock block)
         {
-            if (myTerminalBlock.IsWorking && ShieldComp != null) ShieldComp.CheckEmitters = true;
-        }
-
-        private void UpdateEmitterType()
-        {
-            if (_def == null || _projectionDef == null) return;
-
-			switch (_projectionDef.SupportedType)
-			{
-				case DS_Structure.ProjectionTypeEnum.Ship:
-                    EmitterMode = EmitterType.Ship;
-                    break;
-				case DS_Structure.ProjectionTypeEnum.Static:
-                    EmitterMode = EmitterType.Station;
-                    break;
-				case DS_Structure.ProjectionTypeEnum.Both:
-                    EmitterMode = EmitterType.StaticShip;
-                    break;
-				case DS_Structure.ProjectionTypeEnum.AutoConvert:
-                    if (Block.CubeGrid.IsStatic) EmitterMode = EmitterType.Station;
-                    else EmitterMode = EmitterType.Ship;
-                    break;
-				default:
-					break;
-			}
-
-        }
-
-        private void SetEmitterType()
-        {
-            Definition = new Definition { Name = Emitter.BlockDefinition.SubtypeId };
-
-            if (_def == null) return;
-
-            /*
-            switch (Definition.Name)
+            if (ShieldComp != null)
             {
-                case "EmitterST":
-                    EmitterMode = EmitterType.Station;
-                    Entity.TryGetSubpart("Rotor", out SubpartRotor);
-                    break;
-                case "EmitterL":
-                case "EmitterLA":
-                case "NPCEmitterLB":
-                    EmitterMode = EmitterType.Large;
-                    if (Definition.Name == "EmitterLA" || Definition.Name == "NPCEmitterLB") _compact = true;
-                    else Entity.TryGetSubpart("Rotor", out SubpartRotor);
-                    break;
-                case "EmitterS":
-                case "EmitterSA":
-                case "NPCEmitterSB":
-                    EmitterMode = EmitterType.Small;
-                    if (Definition.Name == "EmitterSA" || Definition.Name == "NPCEmitterSB") _compact = true;
-                    else Entity.TryGetSubpart("Rotor", out SubpartRotor);
-                    break;
+                ShieldComp.CheckEmitters = true;
+                ShieldComp.ProjectionSelectionDirty = true;
+                RefreshSelection(ShieldComp);
             }
-            */
-
-            UpdateEmitterType();
-            
-            Emitter.AppendingCustomInfo += AppendingCustomInfo;
         }
-        #endregion
-
     }
 }

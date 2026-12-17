@@ -174,7 +174,7 @@ namespace DefenseShields
                     DefenseShields _shield = currentInfo.currentCheckingShield.Shield;
                     Vector3D pos;
 
-                    if (_shield.HitSuccess(futureIntersect, out pos))
+                    if (_shield.ExternalBarrierEnabled && _shield.DsState.State.Online && !_shield.DsState.State.Lowered && _shield.HitSuccess(futureIntersect, out pos))
                     {
                         var kinetic = missile.HealthPool * _shield.DsState.State.KineticDamageMult;
                         var energy = missile.ExplosionDamage * _shield.DsState.State.EnergyDamageMult;

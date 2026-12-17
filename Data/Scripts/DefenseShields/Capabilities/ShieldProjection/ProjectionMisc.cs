@@ -1,185 +1,95 @@
-﻿using System;
+using System;
 using System.Text;
 using DefenseShields.Support;
-using Sandbox.Game.EntityComponents;
 using Sandbox.ModAPI;
-using VRage.Game.Components;
-using VRage.ModAPI;
-using VRage.Utils;
+using VRage.Game;
 
 namespace DefenseShields
 {
     public partial class ShieldProjectionCapability
     {
-        #region Init/Misc
-
-        private void BeforeInit()
-        {
-            if (Emitter.CubeGrid.Physics == null) return;
-            if (!_addedToScene)
-                OnAddedToScene();
-            //Session.Instance.Emitters.Add(this);
-            PowerInit();
-            _isServer = Session.Instance.IsServer;
-            _isDedicated = Session.Instance.DedicatedServer;
-            IsStatic = Emitter.CubeGrid.IsStatic;
-            _disableLos = !_projectionDef.LOSCheck || Session.Enforced.DisableLineOfSight == 1;
-            blockComp.NeedsUpdate |= MyEntityUpdateEnum.BEFORE_NEXT_FRAME;
-            _bTime = _isDedicated ? 10 : 1;
-            _bInit = true;
-        }
-
-
         private void StorageSetup()
         {
-            if (EmiState == null) EmiState = new EmitterState(Emitter);
-            EmiState.StorageInit();
-            EmiState.LoadState();
-
-            if (MyAPIGateway.Multiplayer.IsServer)
+            EmiState = new EmitterState(Emitter);
+            try
             {
-                EmiState.State.ActiveEmitterId = 0;
+                // A new component has no serialized value yet; do not deserialize an empty string.
+                string saved;
+                if (Session.Instance != null && Emitter.Storage != null &&
+                    Emitter.Storage.TryGetValue(Session.Instance.EmitterStateGuid, out saved) && !string.IsNullOrEmpty(saved)) EmiState.LoadState();
+            }
+            catch (Exception ex) { Log.Line($"Projection state could not be loaded: {ex}"); }
+            if (_isServer)
+            {
+                EmiState.State.Link = false;
                 EmiState.State.Backup = false;
+                EmiState.State.Suspend = true;
+                EmiState.State.Compatible = false;
+                EmiState.State.ActiveEmitterId = 0;
+                EmiState.State.Mode = -1;
                 EmiState.State.Los = true;
-                if (EmiState.State.Suspend)
-                {
-                    EmiState.State.Suspend = false;
-                    EmiState.State.Link = false;
-                    EmiState.State.Mode = -1;
-                    EmiState.State.BoundingRange = -1;
-                }
             }
-        }
-
-        private void PowerPreInit()
-        {
-            try
-            {
-                if (Sink == null)
-                {
-                    Sink = new MyResourceSinkComponent();
-                }
-                ResourceInfo = new MyResourceSinkInfo()
-                {
-                    ResourceTypeId = _gId,
-                    MaxRequiredInput = 0f,
-                    RequiredInputFunc = () => _power
-                };
-                Sink.Init(MyStringHash.GetOrCompute("Utility"), ResourceInfo);
-                Sink.AddType(ref ResourceInfo);
-                Entity.Components.Add(Sink);
-                Sink.Update();
-            }
-            catch (Exception ex) { Log.Line($"Exception in PowerPreInit: {ex}"); }
-        }
-
-        private void PowerInit()
-        {
-            try
-            {
-                var enableState = Emitter.Enabled;
-                if (enableState)
-                {
-                    Emitter.Enabled = false;
-                    Emitter.Enabled = true;
-                }
-                Sink.Update();
-                if (Session.Enforced.Debug == 3) Log.Line($"PowerInit: EmitterId [{Emitter.EntityId}]");
-            }
-            catch (Exception ex) { Log.Line($"Exception in AddResourceSourceComponent: {ex}"); }
-        }
-
-        private void AppendingCustomInfo(IMyTerminalBlock block, StringBuilder stringBuilder)
-        {
-            try
-            {
-                var mode = Enum.GetName(typeof(EmitterType), EmiState.State.Mode);
-                if (!EmiState.State.Link)
-                {
-                    stringBuilder.Append(Localization.GetText("InfoEmitter[ No Valid Controller ]") +
-                                         "\n" +
-                                         $"\n{Localization.GetText("InfoEmitter[Emitter Type]")}: " + mode +
-                                         $"\n{Localization.GetText("InfoEmitter[Grid Compatible]")}: " + EmiState.State.Compatible +
-                                         $"\n{Localization.GetText("InfoEmitter[Controller Link]")}: " + EmiState.State.Link +
-                                         $"\n{Localization.GetText("InfoEmitter[Controller Bus]")}: " + (ShieldComp?.DefenseShields != null) +
-                                         $"\n{Localization.GetText("InfoEmitter[Line of Sight]")}: " + EmiState.State.Los +
-                                         $"\n{Localization.GetText("InfoEmitter[Is Suspended]")}: " + EmiState.State.Suspend +
-                                         $"\n{Localization.GetText("InfoEmitter[Is a Backup]")}: " + EmiState.State.Backup);
-                }
-                //else if (!EmiState.State.Online)
-                else if (EmiState.State.ActiveEmitterId == 0)
-                {
-                    stringBuilder.Append(Localization.GetText("InfoEmitter[ Emitter Offline ]") +
-                                         "\n" +
-                                         $"\n{Localization.GetText("InfoEmitter[Emitter Type]")}: " + mode +
-                                         $"\n{Localization.GetText("InfoEmitter[Grid Compatible]")}: " + EmiState.State.Compatible +
-                                         $"\n{Localization.GetText("InfoEmitter[Controller Link]")}: " + EmiState.State.Link +
-                                         $"\n{Localization.GetText("InfoEmitter[Line of Sight]")}: " + EmiState.State.Los +
-                                         $"\n{Localization.GetText("InfoEmitter[Is Suspended]")}: " + EmiState.State.Suspend +
-                                         $"\n{Localization.GetText("InfoEmitter[Is a Backup]")}: " + EmiState.State.Backup);
-                }
-                else
-                {
-                    stringBuilder.Append(Localization.GetText("InfoEmitter[ Emitter Online ]") +
-                                         "\n" +
-                                         $"\n{Localization.GetText("InfoEmitter[Emitter Type]")}: " + mode +
-                                         $"\n{Localization.GetText("InfoEmitter[Grid Compatible]")}: " + EmiState.State.Compatible +
-                                         $"\n{Localization.GetText("InfoEmitter[Controller Link]")}: " + EmiState.State.Link +
-                                         $"\n{Localization.GetText("InfoEmitter[Line of Sight]")}: " + EmiState.State.Los +
-                                         $"\n{Localization.GetText("InfoEmitter[Is Suspended]")}: " + EmiState.State.Suspend +
-                                         $"\n{Localization.GetText("InfoEmitter[Is a Backup]")}: " + EmiState.State.Backup);
-                }
-            }
-            catch (Exception ex) { Log.Line($"Exception in AppendingCustomInfo: {ex}"); }
         }
 
         private void RegisterEvents(bool register = true)
         {
+            if (register == _eventsRegistered) return;
+            _eventsRegistered = register;
             if (register)
             {
                 Emitter.EnabledChanged += CheckEmitter;
+                Emitter.AppendingCustomInfo += AppendingCustomInfo;
             }
             else
             {
-                Emitter.AppendingCustomInfo -= AppendingCustomInfo;
                 Emitter.EnabledChanged -= CheckEmitter;
+                Emitter.AppendingCustomInfo -= AppendingCustomInfo;
             }
         }
 
-        internal void TerminalRefresh(bool update = true)
+        internal void TerminalRefresh()
         {
             Emitter.RefreshCustomInfo();
-            if (update && InControlPanel && InThisTerminal)
-            {
-                MyCube.UpdateTerminal();
-            }
+            if (InControlPanel && InThisTerminal) MyCube.UpdateTerminal();
         }
 
-        private void SaveAndSendAll()
+        private void AppendingCustomInfo(IMyTerminalBlock block, StringBuilder text)
         {
-            _firstSync = true;
-            EmiState.SaveState();
-            EmiState.NetworkUpdate();
-            if (Session.Enforced.Debug >= 3) Log.Line($"SaveAndSendAll: EmitterId [{Emitter.EntityId}]");
-
+            var state = EmiState.State;
+            text.Append("Projection: ").Append(_projectionDef.SupportedType)
+                .Append("\nEffective mode: ").Append(state.Mode == 0 ? "Station" : state.Mode > 0 ? "Ship" : "Unavailable")
+                .Append("\nController link: ").Append(state.Link)
+                .Append("\nGrid compatible: ").Append(state.Compatible)
+                .Append("\nProjection available: ").Append(!state.Suspend)
+                .Append("\nLine of sight: ").Append(state.Los)
+                .Append("\nStandby: ").Append(state.Backup)
+                .Append("\nSource grid: ").Append(Emitter.CubeGrid.GridSizeEnum)
+                .Append("\nApply priority: ").Append(_projectionDef.ApplyPriority);
         }
 
-        private void Timing()
+
+        internal static bool TryResolve(DS_Structure.ProjectionTypeEnum policy, bool isStatic, MyCubeSize gridSize, out int mode)
         {
-            ++_age;
-            if (_count++ == 59)
+            mode = -1;
+            switch (policy)
             {
-                _count = 0;
-                _lCount++;
-                if (_lCount == 10) _lCount = 0;
+                case DS_Structure.ProjectionTypeEnum.Ship:
+                    if (isStatic) return false;
+                    break;
+                case DS_Structure.ProjectionTypeEnum.Static:
+                    if (!isStatic) return false;
+                    mode = 0;
+                    return true;
+                case DS_Structure.ProjectionTypeEnum.Both:
+                    break;
+                case DS_Structure.ProjectionTypeEnum.AutoConvert:
+                    if (isStatic) { mode = 0; return true; }
+                    break;
+                default:
+                    return false;
             }
-
-            if (_count == 29 && !_isDedicated)
-            {
-                TerminalRefresh(true);
-            }
+            mode = gridSize == MyCubeSize.Small ? 2 : 1;
+            return true;
         }
-        #endregion
-
     }
 }

@@ -1,249 +1,94 @@
-﻿using System;
+using System;
 using System.Globalization;
-using VRage.Utils;
+using System.Text;
+using Sandbox.ModAPI;
 
 namespace DefenseShields
 {
-    using Support;
-    using Sandbox.Game.Entities;
-    using Sandbox.ModAPI;
-    using System.Text;
-
     internal static class ModUi
     {
-        #region Create UI
-        internal static void CreateUi(IMyTerminalBlock modualator)
+        internal static ShieldDamageModulationCapability Get(IMyTerminalBlock block)
         {
-            Session.Instance.CreateModulatorUi(modualator);
-            Session.Instance.ModDamage.Enabled = GetAggregateModulationVis;
+            var cap = block?.GameLogic?.GetAs<ShieldSupportBlock>()?.GetCapability<ShieldDamageModulationCapability>();
+            return cap != null ? cap : null;
+        }
+
+        internal static void CreateUi(IMyTerminalBlock block)
+        {
+            Session.Instance.CreateModulatorUi(block);
+            Session.Instance.ModDamage.Enabled = GetDamageVis;
             Session.Instance.ModDamage.Visible = ShowControl;
-            Session.Instance.ModVoxels.Enabled = block => true;
-            Session.Instance.ModVoxels.Visible = ShowVoxels;
-            Session.Instance.ModGrids.Enabled = block => true;
-            Session.Instance.ModGrids.Visible = ShowControl;
-            Session.Instance.ModAllies.Enabled = block => true;
-            Session.Instance.ModAllies.Visible = ShowControl;
-            Session.Instance.AggregateModulation.Enabled = GetAggregateModulationVis;
+            Session.Instance.AggregateModulation.Enabled = b => GetAggregateModulationVis(b) && Get(b).Definition.Aggregate.PlayerCanChange;
             Session.Instance.AggregateModulation.Visible = ShowControl;
-            Session.Instance.ModEmp.Enabled = block => false;
-            Session.Instance.ModEmp.Visible = ShowEMP;
-            Session.Instance.ModReInforce.Enabled = block => true;
-            Session.Instance.ModReInforce.Visible = ShowReInforce;
+            Session.Instance.ModVoxels.Enabled = b => Get(b)?.Definition.IgnoreVoxels.PlayerCanChange == true;
+            Session.Instance.ModVoxels.Visible = ShowVoxels;
+            Session.Instance.ModGrids.Enabled = b => Get(b)?.Definition.AllowGrids.PlayerCanChange == true;
+            Session.Instance.ModGrids.Visible = ShowControl;
+            Session.Instance.ModAllies.Enabled = b => Get(b)?.Definition.AllowAllies.PlayerCanChange == true;
+            Session.Instance.ModAllies.Visible = ShowControl;
             Session.Instance.ModSep1.Visible = ShowControl;
             Session.Instance.ModSep2.Visible = ShowControl;
         }
 
-        internal static bool ShowControl(IMyTerminalBlock block)
-        {
-            var comp = block?.GameLogic?.GetAs<Modulators>();
-            var station = comp != null;
-            return station;
-        }
-
-
-        internal static void ModWriter(IMyTerminalBlock block, StringBuilder stringBuilder)
-        {
-            var comp = block?.GameLogic?.GetAs<Modulators>();
-            if (comp?.ModSet?.Settings == null || MyUtils.IsZero(comp.ModSet.Settings.ModulateDamage, 1E-02F) || comp.ShieldComp?.DefenseShields != null && comp.ShieldComp.DefenseShields.DsSet.Settings.AutoManage)
-            {
-                stringBuilder.Append("balanced");
-                return;
-            }
-
-            var modDamage = comp.ModSet.Settings.ModulateDamage;
-            var value = modDamage > 0 ? (comp.ModState.State.ModulateEnergy * 100) : (comp.ModState.State.ModulateKinetic * 100);
-            var damageType = MyUtils.IsZero(modDamage, 1E-02F) ? "balanced" : modDamage > 0 ? "kinetic" : "energy";
-            var damage = Math.Round(Math.Abs(value), 2);
-            stringBuilder.Append(damage.ToString(CultureInfo.InvariantCulture) + "% " + damageType);
-        }
-
+        internal static bool ShowControl(IMyTerminalBlock block) { return Get(block) != null; }
+        internal static float MinimumBias(IMyTerminalBlock block) { return Get(block)?.Definition.Bias.Min ?? -200; }
+        internal static float MaximumBias(IMyTerminalBlock block) { return Get(block)?.Definition.Bias.Max ?? 200; }
+        internal static float Step(IMyTerminalBlock block) { return Get(block)?.Definition.Bias.Step ?? 20; }
         internal static float GetDamage(IMyTerminalBlock block)
         {
-            var comp = block?.GameLogic?.GetAs<Modulators>();
-            if (comp == null)
-                return 0f;
-
-            var autoManage = comp.ShieldComp?.DefenseShields != null && comp.ShieldComp.DefenseShields.DsSet.Settings.AutoManage;
-            return autoManage ? 0 : comp.ModSet.Settings.ModulateDamage;
+            var cap = Get(block);
+            return cap?.LinkedController?.DsSet.Settings.AutoManage == true ? 0 : cap?.ModSet.Settings.ModulateDamage ?? 0;
         }
-
-        internal static void SetDamage(IMyTerminalBlock block, float newValue)
-        {
-            var comp = block?.GameLogic?.GetAs<Modulators>();
-            if (comp == null || newValue > 200 || newValue < -200) return;
-
-            if (Session.Instance.IsServer) 
-                ComputeDamage(comp, newValue);
-            
-            comp.ModSet.Settings.ModulateDamage = (int)newValue;
-            comp.SettingsUpdated = true;
-            comp.ClientUiUpdate = true;
-            ((MyCubeBlock)block).UpdateTerminal();
-        }
-
-        internal static bool GetDamageVis(IMyTerminalBlock block)
-        {
-
-            var comp = block?.GameLogic?.GetAs<Modulators>();
-            if (comp == null)
-                return false;
-
-            var autoManage = comp.ShieldComp?.DefenseShields != null && comp.ShieldComp.DefenseShields.DsSet.Settings.AutoManage;
-            return !autoManage;
-        }
-
-        internal static void ComputeDamage(Modulators comp, float input)
-        {
-            var value = Math.Abs(input);
-            if (!MyUtils.IsZero(value))
-            {
-                value = (float) (Math.Round(value / 20.0) * 20);
-                var first = (value + 100) / 100;
-                var second = 1 / first;
-                if (input < 0)
-                {
-                    comp.ModState.State.ModulateEnergy = -second;
-                    comp.ModState.State.ModulateKinetic = -first;
-                }
-                else if (input > 0)
-                {
-                    comp.ModState.State.ModulateEnergy = first;
-                    comp.ModState.State.ModulateKinetic = second;
-                }
-            }
-            else {
-                comp.ModState.State.ModulateEnergy = 1;
-                comp.ModState.State.ModulateKinetic = 1;
-            }
-        }
-
-        internal static bool ShowVoxels(IMyTerminalBlock block)
-        {
-            var comp = block?.GameLogic?.GetAs<Modulators>();
-            if (comp?.ShieldComp?.DefenseShields == null || comp.ShieldComp.DefenseShields.IsStatic) return false;
-
-            return comp.ModState.State.Link;
-        }
-
-        internal static bool GetVoxels(IMyTerminalBlock block)
-        {
-            var comp = block?.GameLogic?.GetAs<Modulators>();
-            return comp?.ModSet.Settings.ModulateVoxels ?? false;
-        }
-
-        internal static void SetVoxels(IMyTerminalBlock block, bool newValue)
-        {
-            var comp = block?.GameLogic?.GetAs<Modulators>();
-            if (comp == null) return;
-            comp.ModSet.Settings.ModulateVoxels = newValue;
-            comp.ModSet.NetworkUpdate();
-            comp.ModSet.SaveSettings();
-        }
-
-        internal static bool GetGrids(IMyTerminalBlock block)
-        {
-            var comp = block?.GameLogic?.GetAs<Modulators>();
-            return comp?.ModSet.Settings.ModulateGrids ?? false;
-        }
-
-        internal static void SetGrids(IMyTerminalBlock block, bool newValue)
-        {
-            var comp = block?.GameLogic?.GetAs<Modulators>();
-            if (comp == null) return;
-            comp.ModSet.Settings.ModulateGrids = newValue;
-            comp.ModSet.NetworkUpdate();
-            comp.ModSet.SaveSettings();
-        }
-
-        internal static bool GetAllies(IMyTerminalBlock block)
-        {
-            var comp = block?.GameLogic?.GetAs<Modulators>();
-            return comp?.ModSet.Settings.AllowAllies ?? false;
-        }
-
-        internal static void SetAllies(IMyTerminalBlock block, bool newValue)
-        {
-            var comp = block?.GameLogic?.GetAs<Modulators>();
-            if (comp == null) return;
-            comp.ModSet.Settings.AllowAllies = newValue;
-            comp.ModSet.NetworkUpdate();
-            comp.ModSet.SaveSettings();
-        }
-
-        internal static bool GetAggregateModulation(IMyTerminalBlock block)
-        {
-            var comp = block?.GameLogic?.GetAs<Modulators>();
-            return comp?.ModSet.Settings.AggregateModulation ?? false;
-        }
-
-        internal static void SetAggregateModulation(IMyTerminalBlock block, bool newValue)
-        {
-            var comp = block?.GameLogic?.GetAs<Modulators>();
-            if (comp == null) return;
-            comp.ModSet.Settings.AggregateModulation = newValue;
-            comp.ModSet.NetworkUpdate();
-            comp.ModSet.SaveSettings();
-        }
-
         internal static bool GetAggregateModulationVis(IMyTerminalBlock block)
         {
-            var comp = block?.GameLogic?.GetAs<Modulators>();
-            if (comp == null)
-                return false;
-
-            var autoManage = comp.ShieldComp?.DefenseShields != null && comp.ShieldComp.DefenseShields.DsSet.Settings.AutoManage;
-
-            return !autoManage;
+            var cap = Get(block);
+            return cap != null && cap.LinkedController?.DsSet.Settings.AutoManage != true;
         }
+        internal static bool GetDamageVis(IMyTerminalBlock block) { return GetAggregateModulationVis(block) && Get(block).Definition.Bias.PlayerCanChange; }
 
-
-        internal static bool ShowEMP(IMyTerminalBlock block)
+        private static void Change(IMyTerminalBlock block, Action<ModulatorSettingsValues> change)
         {
-            return false;
-            var comp = block?.GameLogic?.GetAs<Modulators>();
-            if (comp?.ShieldComp?.DefenseShields == null || comp.ShieldComp.DefenseShields.IsStatic) return false;
-
-            return comp.EnhancerLink;
+            var cap = Get(block);
+            if (cap == null) return;
+            var settings = ModulationPolicy.Normalize(cap.Definition, cap.ModSet.Settings);
+            change(settings);
+            cap.CommitSettings(settings);
+            block.RefreshCustomInfo();
         }
-
-        internal static bool GetEmpProt(IMyTerminalBlock block)
+        internal static void SetDamage(IMyTerminalBlock block, float value)
         {
-            var comp = block?.GameLogic?.GetAs<Modulators>();
-            return comp?.ModSet.Settings.EmpEnabled ?? false;
+            if (!GetDamageVis(block) || float.IsNaN(value) || float.IsInfinity(value)) return;
+            Change(block, s => s.ModulateDamage = ModulationPolicy.NormalizeBias(Get(block).Definition.Bias, value));
         }
-
-        internal static void SetEmpProt(IMyTerminalBlock block, bool newValue)
+        internal static void ModWriter(IMyTerminalBlock block, StringBuilder text)
         {
-            var comp = block?.GameLogic?.GetAs<Modulators>();
-            if (comp == null) return;
-            comp.ModSet.Settings.EmpEnabled = newValue;
-            comp.ModSet.NetworkUpdate();
-            comp.ModSet.SaveSettings();
+            var cap = Get(block);
+            if (cap == null) return;
+            float kinetic, energy;
+            ModulationPolicy.Compute(cap.Definition, cap.ModSet.Settings.ModulateDamage, false,
+                cap.LinkedController?.DsSet.Settings.AutoManage == true, 0, out kinetic, out energy);
+            text.Append("K ").Append(kinetic.ToString("0.###", CultureInfo.InvariantCulture)).Append("x / E ")
+                .Append(energy.ToString("0.###", CultureInfo.InvariantCulture)).Append("x");
         }
 
-        internal static bool ShowReInforce(IMyTerminalBlock block)
+        internal static bool ShowVoxels(IMyTerminalBlock block) { return Get(block)?.LinkedController?.GridIsMobile == true; }
+        internal static bool GetVoxels(IMyTerminalBlock block) { return Get(block)?.ModSet.Settings.ModulateVoxels ?? true; }
+        internal static bool GetGrids(IMyTerminalBlock block) { return Get(block)?.ModSet.Settings.ModulateGrids ?? false; }
+        internal static bool GetAllies(IMyTerminalBlock block) { return Get(block)?.ModSet.Settings.AllowAllies ?? false; }
+        internal static bool GetAggregateModulation(IMyTerminalBlock block) { return Get(block)?.ModSet.Settings.AggregateModulation ?? false; }
+        internal static void SetVoxels(IMyTerminalBlock block, bool value) { if (Get(block)?.Definition.IgnoreVoxels.PlayerCanChange == true) Change(block, s => s.ModulateVoxels = value); }
+        internal static void SetGrids(IMyTerminalBlock block, bool value) { if (Get(block)?.Definition.AllowGrids.PlayerCanChange == true) Change(block, s => s.ModulateGrids = value); }
+        internal static void SetAllies(IMyTerminalBlock block, bool value) { if (Get(block)?.Definition.AllowAllies.PlayerCanChange == true) Change(block, s => s.AllowAllies = value); }
+        internal static void SetAggregateModulation(IMyTerminalBlock block, bool value)
         {
-            var comp = block?.GameLogic?.GetAs<Modulators>();
-            if (comp?.ShieldComp?.DefenseShields == null || comp.ShieldComp.DefenseShields.IsStatic)
-                return false;
-
-            return comp.EnhancerLink;
+            if (GetAggregateModulationVis(block) && Get(block).Definition.Aggregate.PlayerCanChange) Change(block, s => s.AggregateModulation = value);
         }
 
-        internal static bool GetReInforceProt(IMyTerminalBlock block)
-        {
-            var comp = block?.GameLogic?.GetAs<Modulators>();
-            return comp?.ModSet.Settings.ReInforceEnabled ?? false;
-        }
-
-        internal static void SetReInforceProt(IMyTerminalBlock block, bool newValue)
-        {
-            var comp = block?.GameLogic?.GetAs<Modulators>();
-            if (comp == null) return;
-            comp.ModSet.Settings.ReInforceEnabled = newValue;
-            comp.ModSet.NetworkUpdate();
-            comp.ModSet.SaveSettings();
-        }
-        #endregion
+        internal static bool ShowEMP(IMyTerminalBlock block) { return ProtectionUi.ShowEwar(block); }
+        internal static bool GetEmpProt(IMyTerminalBlock block) { return ProtectionUi.GetEwar(block); }
+        internal static void SetEmpProt(IMyTerminalBlock block, bool value) { ProtectionUi.SetEwar(block, value); }
+        internal static bool ShowReInforce(IMyTerminalBlock block) { return ProtectionUi.ShowIntegrity(block); }
+        internal static bool GetReInforceProt(IMyTerminalBlock block) { return ProtectionUi.GetIntegrity(block); }
+        internal static void SetReInforceProt(IMyTerminalBlock block, bool value) { ProtectionUi.SetIntegrity(block, value); }
     }
 }

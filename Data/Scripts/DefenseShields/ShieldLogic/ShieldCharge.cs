@@ -1,10 +1,10 @@
-﻿using VRageMath;
+using VRageMath;
 using System;
 using Sandbox.Game.Entities;
 using VRage;
 using VRage.Collections;
 using VRage.Utils;
-
+using static DefenseShields.DS_Structure;
 namespace DefenseShields
 {
     public partial class DefenseShields
@@ -62,38 +62,24 @@ namespace DefenseShields
 
             var heat = DsState.State.Heat;
             //var nerfScaler = DsState.State.NerfScaler <= 0 ? 1 : DsState.State.NerfScaler;
-            var hpsEfficiency = _hpsEfficiencyFinal;
-            var baseScaler = _baseScalerFinal;
-            var maintenanceCost = _maintenanceCostFinal;
-            var minHP = _minHPFinal;
-            var maxHP = _maxHPFinal;
+            var efficiencyAt0Heat = _hpsEfficiencyFinal;
+            var efficiencyAt100Heat = _def?.Heat?.HpsEfficiencyAtMaxHeat ?? efficiencyAt0Heat;
+            if (efficiencyAt100Heat < 0) efficiencyAt100Heat = efficiencyAt0Heat;
 
-            var fortify = DsSet.Settings.FortifyShield && DsState.State.Enhancer;
+            var baseScaler = Effects.GetModifiedValue(ModifierParameter.BaseScaler, _baseScalerFinal, allowNegative: false);
+            var maintenanceCost = Effects.GetModifiedValue(ModifierParameter.MaintenanceCost, _maintenanceCostFinal, allowNegative: false);
+            var minHP = Effects.GetModifiedValue(ModifierParameter.MinHP, _minHPFinal, allowNegative:false);
+            var maxHP = Effects.GetModifiedValue(ModifierParameter.MaxHP, _maxHPFinal, allowNegative: false);
+
             var shieldTypeRatio = _shieldTypeRatio / 100f; // gridsize/station scaler
             var shieldMaintainPercent = maintenanceCost / 100;
-            var modeEfficiency = DsSet.Settings.AutoManage ? 0.75f : 1f;
+            //var modeEfficiency = DsSet.Settings.AutoManage ? _def?.Configurations?.AutoManageModeEfficiency ?? 1f : 1f;
             _shieldCapped = DsState.State.CapModifier < 1;
 
+            efficiencyAt0Heat = Effects.GetModifiedValue(ModifierParameter.HpsEfficiency, efficiencyAt0Heat, allowNegative: false);
+            efficiencyAt100Heat = Effects.GetModifiedValue(ModifierParameter.HpsEfficiencyAtMaxHeat, efficiencyAt100Heat, allowNegative: false);
 
-            hpsEfficiency *= modeEfficiency;
-
-            if (_enhancements != null && DsState.State.Enhancer)
-            {
-                if (ShieldMode == ShieldType.Station || !_enhancements.StaticOnly)
-                {
-                    if (ShieldMode == ShieldType.Station)
-                    {
-                        hpsEfficiency *= _enhancements.HpsEfficiencyMultiplier;
-                    }
-                    else if (fortify)
-                    {
-                        float heatSize = heat / 100f;
-                        var fortMod = MathHelper.Lerp(_enhancements.HpsEfficiencyMultiplier, 1, heatSize);
-                        hpsEfficiency *= fortMod;
-                    }
-                }
-            }
-
+            var hpsEfficiency = MathHelper.Lerp(efficiencyAt0Heat, efficiencyAt100Heat, MathHelper.Clamp(DsState.State.Heat / 100f, 0, 1));
 
             var bufferMaxScaler = (baseScaler / _sizeScaler);
 
@@ -106,26 +92,23 @@ namespace DefenseShields
             if (DsState.State.CapModifier < 1)
             {
                 var diff = 1 - DsState.State.CapModifier;
-                if (ShieldMode == ShieldType.Station)
-                {
-                    bonus = 1 - (diff / 2) / 2;
-                }
-                else if (fortify)
-                    bonus = (diff / 2);
+                
+                bonus = diff * _def?.Configurations?.DensityCompensationFactor ?? 0;
 
                 bonus *= _powerScalerFinal;
             }
 
-            var maxHpScaler = DsState.State.CapModifier + bonus;
-            shieldMaintainPercent = shieldMaintainPercent * DsState.State.EnhancerPowerMulti * (DsState.State.ShieldPercent * ConvToDec);
+            var maxHpScaler = DsState.State.CapModifier + Effects.GetModifiedValue(ModifierParameter.DensityCompensationFactor, bonus, allowNegative: false);
+            shieldMaintainPercent = shieldMaintainPercent  * (DsState.State.ShieldPercent * ConvToDec);
             
             if (DsState.State.Lowered) 
                 shieldMaintainPercent *= 0.25f;
 
-            _shieldMaintaintPower = ShieldMaxPower * maxHpScaler * shieldMaintainPercent;
+            _shieldMaintaintPower = Effects.GetModifiedValue(ModifierParameter.MaintenanceCost, ShieldMaxPower * maxHpScaler * shieldMaintainPercent);
 
             ShieldChargeBase = grossHP * maxHpScaler;
             ShieldMaxCharge = ShieldMaxHp * maxHpScaler;
+            ClampProjectionCharge();
             var powerForShield = PowerNeeded(hpsEfficiency);
 
             if (!WarmedUp) return;

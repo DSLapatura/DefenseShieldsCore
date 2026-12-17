@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using VRage.Game.Components;
 using VRage.Game.ModAPI;
 
@@ -6,10 +6,10 @@ namespace DefenseShields
 {
     public class ModulatorGridComponent : MyEntityComponentBase
     {
-        public Modulators Modulator;
+        public ShieldDamageModulationCapability Modulator;
         public string Password;
 
-        public ModulatorGridComponent(Modulators modulator)
+        public ModulatorGridComponent(ShieldDamageModulationCapability modulator)
         {
             Modulator = modulator;
         }

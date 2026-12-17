@@ -1,4 +1,4 @@
-﻿
+
 using VRage.Voxels;
 
 namespace DefenseShields
@@ -109,7 +109,6 @@ namespace DefenseShields
         private const int PowerNoticeCount = 600;
         private const int CapacitorDrainCount = 60;
         private const int CapacitorStableCount = 600;
-        private const int OverHeat = 600;
         private const int FallBackStep = 10;
 
         //used for calculate sizeScaler, by dividing total surface area
@@ -137,26 +136,26 @@ namespace DefenseShields
             get { return _def; }
         }
 
-        private DS_Structure.ShieldEnhancementDef _enhancements;
+        internal ResolvedShieldEffects Effects { get { return DsState.State.Effects ?? (DsState.State.Effects = new ResolvedShieldEffects()); } }
 
         private List<DS_Structure.ShieldModelDef> ShieldShellModels = new List<DS_Structure.ShieldModelDef>();
         private string ShieldActiveModel = "";
 
 
         private bool EnableHeatLevelJump => _def?.Heat?.EnableHeatLevelJump ?? false;
-        private bool ClearHeatAfterEvaluation => _def?.Heat?.ClearHeatAfterEvaluation ?? true;
-        private bool EnableImmediateHeatEvaluation => _def?.Heat?.EnableImmediateHeatEvaluation ?? true;
-        private bool InterruptActiveHeatSinkOnImmediateEvaluation => _def?.Heat?.InterruptActiveHeatSinkOnImmediateEvaluation ?? true;
+        private DS_Structure.ShieldHeatAccumulatorType HeatAccumulatorType => _def?.Heat?.HeatAccumulatorType ?? DS_Structure.ShieldHeatAccumulatorType.Clear;
+        private bool EnableImmediateHeatCycle => _def?.Heat?.EnableImmediateHeatCycle ?? true;
+        private bool InterruptActiveHeatSinkOnImmediateCycle => _def?.Heat?.InterruptHeatSinkOnImmediateCycle ?? true;
         private int ImmediateHeatJumpLevels => _def?.Heat?.ImmediateHeatJumpLevels ?? 2;
-        private bool HeatLevelJumpOnImmediateEval => _def?.Heat?.HeatLevelJumpOnImmediateEval ?? true;
+        private bool HeatLevelJumpOnImmediateCycle => _def?.Heat?.HeatLevelJumpOnImmediateCycle ?? true;
 
-        private bool CooldownOnEvaluationEnd => _def?.Heat?.CooldownOnEvaluationEnd ?? true;
+        private bool CooldownOnCycleEnd => _def?.Heat?.CooldownOnCycleEnd ?? true;
         private int FastCooldownInterval => _def?.Heat?.FastCooldownInterval ?? 200;
         private int OverloadCooldownInterval => _def?.Heat?.OverloadCooldownInterval ?? 200;
         private int SinkCountTime => _def?.Heat?.FastCooldownTotalTime ?? 600;//heat sink length
         private int HeatingStep => _def?.Heat?.HeatingInterval ?? 600;
         private int CoolingStep => _def?.Heat?.CoolingInterval ?? 1200;
-
+        private int CyclesBeforeCooling => _def?.Heat?.CyclesBeforeCooling ?? 1;
 
         private float BlockDensityLimit = 0.05f;
         private float PowerDensityLimit = 0.125f;
@@ -206,7 +205,6 @@ namespace DefenseShields
         private float _shieldMaintaintPower;
         private float _shieldConsumptionRate;
         private float _oldShieldFudge;
-        private float _heatScaleHp = 1f;
         private float _runningDamage;
         private float _runningHeal;
         private float _sizeScaler;
@@ -227,7 +225,6 @@ namespace DefenseShields
         private int _heatCycle = -1;
         private int _fallbackCycle;
         private int _currentHeatStep;
-        private int _heatScaleTime = 1;
         private int _prevLod;
         private int _onCount;
         private int _bCount;

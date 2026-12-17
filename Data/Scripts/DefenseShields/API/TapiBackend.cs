@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using DefenseShields.Support;
 using Sandbox.Game.Entities;
@@ -238,7 +238,7 @@ namespace DefenseShields
             var logic = block?.GameLogic?.GetAs<DefenseShieldsBlock>()?.shieldLogic?.ShieldComp?.DefenseShields;
             if (logic == null) return false;
 
-            var fortify = logic.DsSet.Settings.FortifyShield && logic.DsState.State.Enhancer;
+            var fortify = logic.EffectiveFortify;
             return logic.DsState.State.Online && !logic.DsState.State.Lowered && fortify;
         }
 
@@ -652,7 +652,7 @@ namespace DefenseShields
             {
                 using (c.DefenseShields?.MyCube?.Pin())
                 {
-                    if (c.DefenseShields?.MyCube == null || c.DefenseShields.MyCube.MarkedForClose || onlyIfOnline && (!c.DefenseShields.DsState.State.Online || c.DefenseShields.DsState.State.Lowered) || c.DefenseShields.ReInforcedShield) return null;
+                    if (c.DefenseShields?.MyCube == null || c.DefenseShields.MyCube.MarkedForClose || onlyIfOnline && (!c.DefenseShields.DsState.State.Online || c.DefenseShields.DsState.State.Lowered) || !c.DefenseShields.ExternalBarrierEnabled) return null;
                     return c.DefenseShields.Shield;
                 }
             }
@@ -678,7 +678,7 @@ namespace DefenseShields
                 if (entity != null && Session.Instance.IdToBus.TryGetValue(entity.EntityId, out c) && c?.DefenseShields?.DsState?.State != null && c.DefenseShields.MyCube != null) {
                     
                     var s = c.DefenseShields;
-                    if (onlyIfOnline && (!s.DsState.State.Online || s.DsState.State.Lowered) || s.ReInforcedShield)
+                    if (onlyIfOnline && (!s.DsState.State.Online || s.DsState.State.Lowered) || !s.ExternalBarrierEnabled)
                         continue;
 
 
@@ -783,8 +783,8 @@ namespace DefenseShields
             {
                 var s = c.DefenseShields;
                 var state = s.DsState.State;
-                info.Item1 = state.Enhancer && c.Modulator?.ModSet != null && c.Modulator.ModSet.Settings.ReInforceEnabled;
-                info.Item2 = state.Enhancer && c.Modulator?.ModSet != null && c.Modulator.ModSet.Settings.EmpEnabled;
+                info.Item1 = state.ReInforce;
+                info.Item2 = state.EwarProtection;
                 info.Item3 = state.EnergyDamageMult;
                 info.Item4 = state.KineticDamageMult;
             }
@@ -806,7 +806,7 @@ namespace DefenseShields
                     Item1 = s.Shield,
                     Item2 =
                     {
-                        Item1 = !c.DefenseShields.ReInforcedShield,
+                        Item1 = c.DefenseShields.ExternalBarrierEnabled,
                         Item2 = s.DsSet.Settings.SideShunting,
                         Item3 = state.Charge,
                         Item4 = s.ShieldMaxCharge,
@@ -838,7 +838,7 @@ namespace DefenseShields
                     Item1 = s.Shield,
                     Item2 =
                     {
-                        Item1 = !c.DefenseShields.ReInforcedShield,
+                        Item1 = c.DefenseShields.ExternalBarrierEnabled,
                         Item2 = s.DsSet.Settings.SideShunting && shuntedCount > 0,
                         Item3 = state.Charge,
                         Item4 = s.ShieldMaxCharge,

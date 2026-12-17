@@ -49,7 +49,7 @@
                 Log.Line($"Logging Started: Server:{IsServer} - Dedicated:{DedicatedServer} - MpActive:{MpActive}");
 
                 MyAPIGateway.Session.DamageSystem.RegisterBeforeDamageHandler(0, CheckDamage);
-                MyAPIGateway.Multiplayer.RegisterMessageHandler(PACKET_ID, ReceivedPacket);
+                MyAPIGateway.Multiplayer.RegisterSecureMessageHandler(PACKET_ID, ReceivedPacket);
 
                 if (!DedicatedServer && IsServer) Players.TryAdd(MyAPIGateway.Session.Player.IdentityId, MyAPIGateway.Session.Player);
                 MyEntities.OnEntityRemove += OnEntityRemove;
@@ -120,6 +120,9 @@
                     TaskHasErrors(ref MonitorTask, "PTask");
 
                 Timings();
+
+                AuthenticationRegistry.Refresh();
+                foreach (var controller in Controllers) controller.RefreshAuthenticationContext();
 
                 LogicUpdates();
                 SplitMonitor();
@@ -275,7 +278,7 @@
             Instance = null;
             HudComp = null;
             Enforced = null;
-            MyAPIGateway.Multiplayer.UnregisterMessageHandler(PACKET_ID, ReceivedPacket);
+            MyAPIGateway.Multiplayer.UnregisterSecureMessageHandler(PACKET_ID, ReceivedPacket);
 
             if (HandlesInput)
                 MyAPIGateway.Utilities.MessageEntered -= ChatMessageSet;
@@ -296,6 +299,8 @@
                 MyAPIGateway.TerminalControls.CustomControlGetter -= ShellSelectCustomControl;
                 MyAPIGateway.TerminalControls.CustomControlGetter -= CustomControls;
             } 
+            AuthenticationRegistry.Clear();
+            ShieldCustomData.Clear();
 
             //Terminate();
             Log.Line("Logging stopped.");

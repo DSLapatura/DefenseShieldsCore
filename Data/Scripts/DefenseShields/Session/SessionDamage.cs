@@ -22,7 +22,6 @@ namespace DefenseShields
         private long _previousEntId = -1;
 
         public static KeyValuePair<long, Vector3D> VanillaProjectileHit = new KeyValuePair<long, Vector3D>(-1, new Vector3D());
-        private KeyValuePair<long, Vector3D> vanillaHitCache = new KeyValuePair<long, Vector3D>(-1, new Vector3D());
 
         internal static readonly ConcurrentDictionary<long, byte> VanillaMissileShooter = new ConcurrentDictionary<long, byte>();
 
@@ -35,7 +34,9 @@ namespace DefenseShields
                     || damageType == MyDamageType.Drill 
                     || damageType == MyDamageType.Grind)
                     return;
-                
+
+                KeyValuePair<long, Vector3D> vanillaHitCache = new KeyValuePair<long, Vector3D>(-1, new Vector3D());
+
                 if (DefenseShields.EnableVanillaAmmoDetector)
                 {
                     vanillaHitCache = VanillaProjectileHit;
@@ -91,7 +92,7 @@ namespace DefenseShields
                             if (DefenseShields.EnableVanillaAmmoDetector && DefenseShields.EnableVanillaAmmoDetector && vanillaHitCache.Key != -1)
                             {
                                 var ds = block?.FatBlock?.GameLogic?.GetAs<DefenseShieldsBlock>()?.shieldLogic;
-                                if (ds != null)
+                                if (ds != null && ds.ExternalBarrierEnabled)
                                 {
                                     if (vanillaHitCache.Key == block.FatBlock.EntityId)
                                     {
@@ -125,7 +126,7 @@ namespace DefenseShields
                                 shield.Asleep = false;
                                 shield.LastWokenTick = Tick;
 
-                                var shieldActive = shield.DsState.State.Online && !shield.DsState.State.Lowered;
+                                var shieldActive = shield.ExternalBarrierEnabled && shield.DsState.State.Online && !shield.DsState.State.Lowered;
                                 if (!shieldActive) continue;
                                 var intersectDist = CustomCollision.IntersectEllipsoid(ref shield.DetectMatrixOutsideInv, shield.DetectionMatrix, ref ray);
                                 var ellipsoid = intersectDist ?? 0;
@@ -150,7 +151,7 @@ namespace DefenseShields
 
                     try
                     {
-                        var activeProtector = protectors.BlockingShield != null && protectors.BlockingShield.DsState.State.Online && !protectors.BlockingShield.DsState.State.Lowered;
+                        var activeProtector = protectors.BlockingShield != null && protectors.BlockingShield.ExternalBarrierEnabled && protectors.BlockingShield.DsState.State.Online && !protectors.BlockingShield.DsState.State.Lowered;
                         if (activeProtector)
                         {
                             var shield = protectors.BlockingShield;
@@ -225,24 +226,27 @@ namespace DefenseShields
                     catch (Exception ex) { Log.Line($"Exception in DamageHandlerActive: {ex}"); }
 
                     var iShield = protectors.IntegrityShield;
-                    if (iShield != null && iShield.DsState.State.Online && !iShield.DsState.State.Lowered)
+                    if (iShield != null && iShield.DsState.State.ReInforce && iShield.DsState.State.Online && !iShield.DsState.State.Lowered &&
+                        (myGrid == iShield.MyGrid || iShield.ShieldComp.SubGrids.ContainsKey(myGrid)))
                     {
                         var attackingVoxel = trueAttacker as MyVoxelBase;
-                        if (attackingVoxel != null || (trueAttacker is MyCubeGrid) && !(damageType == MPEnergy || damageType == MPKinetic || damageType == MPExplosion)) 
+                        var weaponDamage = damageType == MPEnergy || damageType == MPKinetic || damageType == MPExplosion;
+                        if (attackingVoxel != null || trueAttacker is MyCubeGrid && !weaponDamage)
                             iShield.DeformEnabled = true;
                         else if (trueAttacker != null) iShield.DeformEnabled = false;
 
-                        if (damageType == MyDamageType.Deformation && iShield.DeformEnabled)
+                        if (ShieldIntegrityProtectionCapability.ProtectsDeformation(damageType == MyDamageType.Deformation,
+                            attackingVoxel != null, trueAttacker is MyCubeGrid, weaponDamage, trueAttacker == null, iShield.DeformEnabled))
                         {
-                            if (attackingVoxel != null)
+                            if (IsServer && attackingVoxel != null && iShield.DsState.State.IntegrityCutVoxels)
                             {
-                                var noHits = !DedicatedServer && iShield.ChargeMgr.Absorb < 1;
+                                var noHits = iShield.ChargeMgr.Absorb < 1;
                                 if (iShield.ChargeMgr.Absorb < 1 && iShield.ChargeMgr.WorldImpactPosition == Vector3D.NegativeInfinity && noHits)
                                 {
                                     attackingVoxel.RootVoxel.RequestVoxelOperationElipsoid(Vector3.One, iShield.DetectMatrixOutside, 0, MyVoxelBase.OperationType.Cut);
                                 }
                             }
-                            var dmgAmount = info.Amount;
+                            var dmgAmount = info.Amount * iShield.DsState.State.IntegrityDamageMultiplier;
                             if (IsServer)
                             {
                                 iShield.AddShieldHit(attackerId, dmgAmount, damageType, block, false);

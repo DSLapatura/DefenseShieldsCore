@@ -16,20 +16,32 @@ namespace DefenseShields
 {
     public partial class ShieldProjectionCapability
     {
+        public override bool WantsAnimation { get { return ShieldComp?.ActiveProjection == this && EmiState?.State.Los == true && LinkedController?.DsState?.State.Online == true && MyCube.IsWorking; } }
 
         #region Block Animation
         private void BlockReset(bool clearAnimation)
         {
-            if (!Block.IsWorking) return;
             if (clearAnimation) _blockReset = true;
-            Animation.BlockReset(clearAnimation);
-            if (Session.Enforced.Debug == 3) Log.Line($"EmitterAnimationReset: [EmitterType: {Definition.Name} - Compact({string.IsNullOrWhiteSpace(Animation?.AnimationDef?.AnimSubpartName)})] - Tick:{_tick.ToString()} - EmitterId [{Emitter.EntityId}]");
+            Animation?.BlockReset(clearAnimation);
+        }
+
+        private void UpdateAnimation()
+        {
+            if (Animation == null || _isDedicated) return;
+            var active = ShieldComp?.ActiveProjection == this && EmiState.State.Los &&
+                LinkedController?.DsState?.State.Online == true && MyCube.IsWorking;
+            Animation.BlockAnimationActive = active;
+            if (!active)
+            {
+                return;
+            }
+            UpdateEmissiveColor();
         }
 
         private void UpdateEmissiveColor()
         {
             _blockReset = false;
-            var percent = ShieldComp.DefenseShields.DsState.State.ShieldPercent;
+            var percent = LinkedController.DsState.State.ShieldPercent;
             Animation.EmissiveColor = UtilsStatic.GetShieldColorFromFloat(percent);
         }
         #endregion

@@ -23,6 +23,7 @@ namespace DefenseShields
         public bool HitSuccess(LineD projectileLine, out Vector3D pos, bool usePenChace = true)
         {
             pos = Vector3D.Zero;
+            if (!ExternalBarrierEnabled) return false;
             var inShield = CustomCollision.PointInShield(projectileLine.From, DetectMatrixOutsideInv);
             if (inShield) return false;
 
